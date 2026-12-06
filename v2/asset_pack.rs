@@ -35,7 +35,13 @@ fn filter(
     kinds: &mut BTreeSet<String>,
     meshes: &mut MeshNames,
     actors: &mut BTreeSet<String>,
-    [mesh_field, group_field, existence_field, clone_field, spawned_field]: [u16; 5],
+    [
+        mesh_field,
+        group_field,
+        existence_field,
+        clone_field,
+        spawned_field,
+    ]: [u16; 5],
 ) -> Vec<u8> {
     let mut r = b;
     assert_eq!(take(&mut r, 4), b"enty");
@@ -189,20 +195,22 @@ pub fn build(game: &Path, out: &Path, pe: &super::pe::Pe, anchors: &BTreeMap<&st
         .map(str::to_owned)
         .collect();
     package(&game.join("data/levels.package"), ".entities", |k, b| {
-        assert!(entries
-            .insert(
-                format!("scene/{k}"),
-                filter(
-                    &b,
-                    k == "ingame_particles",
-                    &mut visuals,
-                    &mut kinds,
-                    &mut meshes,
-                    &mut actors,
-                    mesh_fields
+        assert!(
+            entries
+                .insert(
+                    format!("scene/{k}"),
+                    filter(
+                        &b,
+                        k == "ingame_particles",
+                        &mut visuals,
+                        &mut kinds,
+                        &mut meshes,
+                        &mut actors,
+                        mesh_fields
+                    )
                 )
-            )
-            .is_none());
+                .is_none()
+        );
     });
     assert!(
         entries.contains_key("scene/ingame_particles"),
@@ -213,9 +221,11 @@ pub fn build(game: &Path, out: &Path, pe: &super::pe::Pe, anchors: &BTreeMap<&st
         &game.join("data/animation.package"),
         ".animation_graph",
         |k, b| {
-            assert!(entries
-                .insert(format!("graph/{k}.animation_graph"), b)
-                .is_none());
+            assert!(
+                entries
+                    .insert(format!("graph/{k}.animation_graph"), b)
+                    .is_none()
+            );
         },
     );
     assert!(
@@ -238,23 +248,7 @@ pub fn build(game: &Path, out: &Path, pe: &super::pe::Pe, anchors: &BTreeMap<&st
     .unwrap();
     let (schema, serial, types) = super::reflection::derive(pe, &kinds, out, anchors);
     super::reflection::visual_index(pe, &visuals, out);
-    let mut movie_kinds = kinds.clone();
-    for k in [
-        "Flat_Decoration",
-        "Temporary_Splash",
-        "Particle_Source",
-        "Turbulence",
-    ] {
-        movie_kinds.insert(k.to_owned());
-    }
-    let (visual, _, _) = super::reflection::derive(pe, &movie_kinds, out, anchors);
-    let extra: serde_json::Map<_, _> = visual
-        .as_object()
-        .unwrap()
-        .iter()
-        .filter(|(k, _)| !schema.as_object().unwrap().contains_key(*k))
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
+    let extra = super::reflection::runtime_visual_layout(pe, &schema);
     fs::write(
         out.join("visual-types.zst"),
         zstd::bulk::compress(&serde_json::to_vec(&extra).unwrap(), 9).unwrap(),

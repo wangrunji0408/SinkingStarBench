@@ -115,7 +115,7 @@ impl Decoder {
                 assert_eq!(payload.uint(1), 253, "{k} field {i}");
                 m.insert(f["name"].as_str().unwrap().into(), v);
             }
-            ents.push(serde_json::json!([id, k, m]));
+            ents.push(J::Array(vec![J::from(id), J::from(k), J::Object(m)]));
         }
         assert!(r.0.is_empty());
         ents
@@ -140,22 +140,42 @@ pub fn read(key: &str) -> (Vec<J>, J, Decoder, u8) {
     (ents, fx, d, view)
 }
 
-// Constructor fields are read in serialization order before authored overrides.
-// Keep that order even for empty strings: their guest allocations are observable.
+pub struct ConstructorFields<'a> {
+    decoder: &'a Decoder,
+    fields: Vec<(&'a str, usize, &'a J)>,
+}
+
+impl ConstructorFields<'_> {
+    // Keep serialization order even for empty strings: the following scalar
+    // writes allocate guest storage in this order. Read the values from each
+    // new entity; only the field descriptors are shared.
+    pub unsafe fn defaults(&self, p: usize) -> Map<String, J> {
+        self.fields
+            .iter()
+            .map(|&(name, offset, ty)| (name.to_owned(), self.decoder.native(p + offset, ty)))
+            .collect()
+    }
+}
+
 impl Decoder {
-    pub unsafe fn defaults(&self, k: &str, p: usize) -> Map<String, J> {
-        self.schema[k]["fields"]
+    pub fn constructor_fields(&self, k: &str) -> ConstructorFields<'_> {
+        let fields = self.schema[k]["fields"]
             .as_object()
             .unwrap()
             .values()
             .map(|f| {
                 let off = f["offset"].as_u64().unwrap() as usize;
                 (
-                    f["name"].as_str().unwrap().to_owned(),
-                    self.native(p + off, &self.types[ptr(&f["type"]["addr"])]),
+                    f["name"].as_str().unwrap(),
+                    off,
+                    &self.types[ptr(&f["type"]["addr"])],
                 )
             })
-            .collect()
+            .collect();
+        ConstructorFields {
+            decoder: self,
+            fields,
+        }
     }
     unsafe fn native(&self, p: usize, d: &J) -> J {
         use super::get;

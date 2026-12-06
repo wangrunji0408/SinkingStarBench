@@ -9,9 +9,9 @@ use std::path::PathBuf;
 ///   echo -n 'RDRRRURURRRD' | ./sinking-star replay heroes1_1
 ///
 /// 上面的示例无需解法文件，成功时会看到 "won":true 和 "frames":106。
-/// 本程序运行于 macOS；Apple Silicon 需要 Rosetta 2。回放和状态流无需安装游戏。
+/// 回放和状态流支持 macOS 和 x86_64 Linux，无需安装游戏。Apple Silicon 需要 Rosetta 2。
 /// 如果文件没有执行权限，先运行 chmod +x ./sinking-star。
-/// 导出画面需要配套游戏文件和 D3DMetal，设置方法见 ./sinking-star render --help。
+/// 导出画面需要 macOS、配套游戏文件和 D3DMetal，设置方法见 ./sinking-star render --help。
 #[derive(Parser)]
 #[command(
     verbatim_doc_comment,
@@ -28,9 +28,20 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Search worker: read one "base|parent|extend|try|diff|diff-input ROUTE" command per line.
+    SearchWorker {
+        #[arg(long, value_parser = clap::value_parser!(u8).range(0..=32))]
+        inspect_radius: u8,
+        /// 从原版战役目录初始化搜索。
+        #[arg(long, value_name = "DIR")]
+        load: Option<PathBuf>,
+        /// Save the base immediately after its Nth successful entry.
+        #[arg(long)]
+        after_visits: Option<std::num::NonZeroUsize>,
+    },
     /// 回放一条路线，输出帧数和胜负。
     ///
-    /// 路线由连续的 ASCII 按键组成，区分大小写。允许空串，不允许空白（含末尾换行）、BOM、注释和文件头。
+    /// 操作可分多行，空行与以 # 开头的整行注释会跳过；换行不等待。
     /// 不写 -i 时会一直读到标准输入结束；交互输入可按 Ctrl-D 结束。用 </dev/null 可以回放空路线。
     ///
     ///   U/D/L/R   按初始镜头方向移动
@@ -41,15 +52,19 @@ pub enum Command {
     ///   Z         撤销
     ///   S / s     按下 / 松开 Shift（跑步）
     ///   K / k     按下 / 松开 Ctrl（慢速）
+    ///   A / a     按下 / 松开 Alt 快进（大地图获得时间控制后，四倍模拟速度）
     ///   T数字     等待操作完成后，再推进指定帧数
     ///
-    /// 连续按键可进入队列。T、模拟进入关卡的 V 和路线末尾会先等队列清空、角色移动完成。
+    ///   W(id,x,y,z)  等待指定实体到达逻辑坐标（最多 36000 帧）
+    ///
+    /// 连续按键可进入队列。T、W、大地图上的 V 和路线末尾会先等队列清空、角色移动完成。
     /// 例如 RT10X 表示向右，走完后再等 10 帧，最后执行动作。T0 只等待操作完成。
     /// 帧数为十进制非负整数；游戏每秒 60 帧。按住 Ctrl 时模拟时间为四分之一。
     /// 通关或触发场景切换后立即停止。
     ///
-    /// 标准输出为一行 JSON，含 frames（实际帧数）、won（是否赢得谜题）、target_level（切换目标，否则为 null）和 replay_ns（执行操作的纳秒数）。
-    /// 大地图终点位于入口时另含 standing_level；离开入口后不输出该字段。
+    /// 标准输出为一行 JSON，含 frames（实际帧数）、won（是否赢得谜题）、target_level（仅在有切换目标时输出）和 replay_ns（执行操作的纳秒数）。
+    /// 大地图在可进入的入口上按 V 即视为通关，记录到 visited 并继续地图路线。
+    /// 终点位于入口时另含 standing_level；离开入口后不输出该字段。
     /// 成功执行返回 0（未通关也返回 0）；无法读取路线或格式错误时返回 2，并输出 {"error":"..."}。
     #[command(verbatim_doc_comment)]
     Replay {
@@ -57,15 +72,30 @@ pub enum Command {
         level: String,
         #[command(flatten)]
         input: Route,
+        /// 写入原版战役目录（Status.sokoban_status 和当前场景的 .history）。
+        #[arg(long, value_name = "DIR", conflicts_with = "trace")]
+        save: Option<PathBuf>,
+        /// 读取原版战役目录后执行输入。
+        #[arg(long, value_name = "DIR", conflicts_with = "trace")]
+        load: Option<PathBuf>,
+        /// 重放指定的 overworld 路线并从实际触发的序章结局门继续；使用原门声明的落点与继承的剧情等级。
+        #[arg(long, requires = "source_runner", conflicts_with_all = ["load", "trace"])]
+        from_overworld_door: Option<PathBuf>,
+        /// 用于执行大地图路线的回放器。
+        #[arg(long, requires = "from_overworld_door")]
+        source_runner: Option<PathBuf>,
+        /// 输出游戏堆峰值、仍在使用的空间、释放与复用统计。
+        #[arg(long, conflicts_with = "trace")]
+        heap_stats: bool,
         /// 在 JSON 的 state 字段中输出序列执行后的关卡快照。
         #[arg(long)]
         state: bool,
-        /// 大地图专用：站在可进入的入口上按 V 即视为通关，并报告沿途关卡。
-        #[arg(long)]
-        instant_solve: bool,
         /// 查看角色和附近的机关状态；半径以格计，只适用于 overworld。
         #[arg(long, value_name = "CELLS", value_parser = clap::value_parser!(u8).range(0..=32))]
         inspect_radius: Option<u8>,
+        /// 单次大地图回放的逐操作坐标、实际移动轨迹及进关事件（JSON）。不改变输入排队时机。
+        #[arg(long, value_name = "PATH")]
+        positions: Option<PathBuf>,
         /// 保存逐操作的二进制状态轨迹。
         ///
         /// 同时生成 PATH.json，记录 version、queue_counts 和 ranges。二进制轨迹没有文件头；
@@ -82,7 +112,7 @@ pub enum Command {
     /// 不需要图形环境的示例：回放后查看状态流的最后一行。
     ///   echo -n 'RDRRRURURRRD' | ./sinking-star render heroes1_1 --render-stream | tail -n 1
     ///
-    /// 导出视频或截图需要 Windows Steam 版游戏文件和 D3DMetal。程序会尝试探测常见安装位置。
+    /// 导出视频或截图需要 macOS、Windows Steam 版游戏文件和 D3DMetal。程序会尝试探测常见安装位置。
     /// 如果找不到游戏，将 GAME_ROOT 设为包含 sinking_star.exe、data/animation.package
     /// 和 data-pc 的目录。EXE 必须与 ./sinking-star --version 报告的 SHA-256 一致。
     /// D3DMetal 会在 /Applications/CrossOver.app、~/Applications/CrossOver.app 和 Apple 系统目录中探测。
@@ -115,16 +145,13 @@ pub struct Render {
     /// 单关导出时的关卡 ID（见 list-levels）。
     #[arg(required_unless_present_any = ["inputs", "version"], conflicts_with_all = ["inputs", "version"])]
     pub level: Option<String>,
-    /// 与 replay 相同，站在可进入的大地图入口上按 V 即通关。
-    #[arg(long, requires = "level")]
-    pub instant_solve: bool,
     #[command(flatten)]
     pub input: Route,
     /// 批量路线文件，文件名去掉扩展名后为关卡 ID。
     #[arg(long, value_name = "FILE", num_args = 1.., requires = "output_dir", conflicts_with_all = ["version", "output", "stream", "route"])]
     pub inputs: Vec<PathBuf>,
     /// 单关输出文件（.mp4、.png、.jpg 或 .jpeg）。
-    #[arg(short = 'o', long, value_name = "PATH", required_unless_present_any = ["inputs", "version", "render_keys", "render_stream", "movie_keys", "movie_stream", "movie_image_stream"], conflicts_with_all = ["version", "stream"])]
+    #[arg(short = 'o', long, value_name = "PATH", required_unless_present_any = ["inputs", "version", "render_keys", "render_stream", "map_stream", "movie_keys", "movie_stream", "movie_image_stream"], conflicts_with_all = ["version", "stream"])]
     pub output: Option<PathBuf>,
     /// 批量输出目录，与 --inputs 一起使用。
     #[arg(long, value_name = "DIR", requires = "inputs")]
@@ -136,8 +163,17 @@ pub struct Render {
     #[arg(long, value_name = "WIDTHxHEIGHT", conflicts_with_all = ["version", "stream"])]
     pub resolution: Option<Dimensions>,
     /// 视频帧率，必须是 60 的正因数（默认 30）。
-    #[arg(long, value_name = "N", value_parser = parse_fps, conflicts_with_all = ["version", "render_keys", "render_stream", "movie_keys"])]
+    #[arg(long, value_name = "N", value_parser = parse_fps, conflicts_with_all = ["version", "render_keys", "render_stream", "map_stream"])]
     pub fps: Option<u32>,
+    /// 添加原版游戏音效和 BGM（需要 python3、ffmpeg、vgmstream-cli）。
+    #[arg(long, conflicts_with_all = ["version", "stream"])]
+    pub audio: bool,
+    /// 首个导出视频帧（从 0 开始，含此帧）。
+    #[arg(long, requires = "output", conflicts_with = "stream")]
+    pub start_frame: Option<u64>,
+    /// 在此视频帧前结束（不含此帧）；默认直到结尾。
+    #[arg(long, requires = "output", conflicts_with = "stream")]
+    pub end_frame: Option<u64>,
     /// HEVC 恒定质量，0–100，越高越清晰（默认 92）。不设目标码率。
     #[arg(long, value_name = "Q", value_parser = clap::value_parser!(u8).range(0..=100), conflicts_with_all = ["version", "stream"])]
     pub quality: Option<u8>,
@@ -149,10 +185,16 @@ pub struct Render {
     /// 向标准输出写入逐行 JSON 状态。
     #[arg(long, group = "stream", conflicts_with = "version")]
     render_stream: bool,
+    /// 仅导出路线地图所需的角色、分身和入口位置。
+    #[arg(long, group = "stream", conflicts_with = "version")]
+    map_stream: bool,
     #[arg(long, hide = true, group = "stream", conflicts_with = "version")]
     movie_keys: bool,
     #[arg(long, hide = true, group = "stream", conflicts_with = "version")]
     movie_stream: bool,
+    /// Limit the private movie traces to the requested number of video frames.
+    #[arg(long, hide = true, requires = "stream", conflicts_with_all = ["render_keys", "render_stream", "map_stream", "movie_image_stream"], value_parser = clap::value_parser!(u64).range(1..))]
+    pub movie_frame_limit: Option<u64>,
     #[arg(long, hide = true, group = "stream", conflicts_with = "version")]
     movie_image_stream: bool,
     /// 输出渲染器版本信息（JSON）。
@@ -166,6 +208,8 @@ impl Render {
             Some("--render-keys")
         } else if self.render_stream {
             Some("--render-stream")
+        } else if self.map_stream {
+            Some("--map-stream")
         } else if self.movie_keys {
             Some("--movie-keys")
         } else if self.movie_image_stream {
@@ -201,6 +245,7 @@ impl Default for Dimensions {
         }
     }
 }
+#[cfg(target_os = "macos")]
 impl Dimensions {
     pub fn rgba_len(self) -> usize {
         self.width as usize * self.height as usize * 4

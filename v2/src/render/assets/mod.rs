@@ -183,7 +183,7 @@ impl Assets {
                 if v["type"] != e.kind {
                     continue;
                 }
-                if e.kind != "Settings" && (v["dead"] == true || v["exists"] == false) {
+                if e.kind != "Settings" && !super::snapshot::visible(v) {
                     continue;
                 }
                 if let Some(before) = initial.get(&(e.id as u64)) {
@@ -199,8 +199,7 @@ impl Assets {
             let id = id as usize;
             let k = v["type"].as_str().ok_or("missing entity type")?;
             if ids.contains(&id)
-                || v["dead"] == true
-                || v["exists"] == false
+                || !super::snapshot::visible(v)
                 || matches!(k, "Settings" | "Level_State" | "Temporary_Splash")
             {
                 continue;

@@ -35,9 +35,9 @@ fn trace(level: &str, keys: &str, label: &str) -> (J, Vec<u8>, J) {
 
 #[test]
 fn idle_traces_match_the_original_reference() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let load = |name: &str| -> J {
-        let path = root.join("solving/results").join(name);
+        let path = root.join("tests/fixtures/results").join(name);
         let data = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         serde_json::from_slice(&data).unwrap()
     };
@@ -84,4 +84,30 @@ fn replay_rejects_removed_wait_opcode() {
     assert_eq!(output.status.code(), Some(2));
     let result: J = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(result["error"], "invalid key 0x50 at byte 0");
+}
+
+#[test]
+fn position_wait_settles_moves_and_rejects_invalid_targets() {
+    // The Guy moves from (2,2) to (3,2); the second W is already satisfied.
+    let (result, _, layout) = trace(
+        "heroes1_1", "RW(1048837,3,2,0)W(1048837,3,2,0)", "wait-at",
+    );
+    assert_eq!(result["frames"], 9);
+    assert_eq!(layout["queue_counts"], serde_json::json!([1, 0, 0]));
+    for (input, error) in [
+        ("W(1048837,3,2)", "expected W(id,x,y,z)"),
+        ("W(0,-3,2,0)", "missing entity"),
+        ("W(1048837,-3,2,0)", "did not reach"),
+    ] {
+        let mut run = Command::new(env!("CARGO_BIN_EXE_sinking-star"))
+            .args(["replay", "heroes1_1"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn().unwrap();
+        run.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        let output = run.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        let report: J = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(report["error"].as_str().unwrap().contains(error), "{report}");
+    }
 }

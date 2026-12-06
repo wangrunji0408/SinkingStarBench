@@ -26,7 +26,7 @@ fn corpus(root: &Path, path: &str) -> J {
 #[ignore = "replays the full repository corpus and writes a report"]
 fn generate_report() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let root = manifest.parent().unwrap();
+    let root = manifest;
     let path = env::var_os("STAR_CORPUS_REPORT")
         .map(PathBuf::from)
         .unwrap_or_else(|| manifest.join("target/original-rust-key-verification.json"));
@@ -37,26 +37,26 @@ fn generate_report() {
             .expect("STAR_CORPUS_WORKERS must be an integer between 1 and 16")
     });
     let mut cases = vec![];
-    let verified = corpus(root, "replay/verified.json");
-    let published = corpus(root, "solving/results/wasm-solutions.json");
+    let verified = corpus(root, "verified.json");
+    let published = corpus(root, "tests/fixtures/results/wasm-solutions.json");
     for (k, v) in published["solutions"].as_object().unwrap() {
         assert!(v["verified"] == true);
         cases.push((
             "published",
             k.clone(),
             0,
-            fs::read(root.join(format!("replay/solutions/{k}.txt"))).unwrap(),
+            fs::read(root.join(format!("solutions/std/{k}.txt"))).unwrap(),
             None,
         ));
     }
-    let certified = corpus(root, "solving/results/original-x64-remaining.json");
+    let certified = corpus(root, "tests/fixtures/results/original-x64-remaining.json");
     for (k, v) in certified["results"].as_object().unwrap() {
         if v["win"] == true {
             cases.push((
                 "certified",
                 k.clone(),
                 0,
-                fs::read(root.join(format!("replay/solutions/{k}.txt"))).unwrap(),
+                fs::read(root.join(format!("solutions/std/{k}.txt"))).unwrap(),
                 verified[k].as_u64(),
             ));
         }
@@ -68,7 +68,7 @@ fn generate_report() {
                 "recovered",
                 k.clone(),
                 0,
-                fs::read(root.join(format!("replay/solutions/{k}.txt"))).unwrap(),
+                fs::read(root.join(format!("solutions/std/{k}.txt"))).unwrap(),
                 Some(v.as_u64().expect("verified frame count")),
             ));
         }

@@ -20,3 +20,14 @@ GAME_ROOT="/path/to/steamapps/common/Order of the Sinking Star" cargo build --lo
 若符号失配，应在新版 EXE 中确认同一段逻辑，选择能区分该位置的指令上下文；遇到多个匹配不能取第一个。复核剩余私有接口并登记新映像后，用新安装文件重新构建，执行 `cargo test --locked --release --test solutions`。在完整求解仓库中，还可用 `cargo test --locked --release --test reference` 比较胜利帧与逐操作状态摘要，再用 `STAR_CORPUS_REPORT=REPORT.json STAR_CORPUS_WORKERS=8 cargo test --locked --release --test corpus -- --ignored --nocapture` 对比每关结果。游戏更新确实改变规则时，应记录差异原因，再决定是否更新基线。
 
 当前已经验证 r68307。如果只改变 EXE 映射节之外的签名或附加数据，不必新增游戏版本；代码或映射数据改变时仍需复核。
+
+**大地图 Sign 更新（r68307）。** `run_schedule` 在切片内的 `0x140267590` 调用世界更新 `0x14033d7d0`。移植时可在函数入口、读牌条件 `0x1403459a4`、写入 `rank_satisfied` 的 `0x140345a80` 分别计数。音效只在部分路径发生，不能拿静音作为未执行的证据。宿主仍在切片结束后更新金库端点数，供下一次原版检查读取；入口的 `enabled_t` 也仍由宿主推进。
+
+从仓库根目录可用同一条输入冷启动比较两个构建，避免跨构建加载存档：
+
+```sh
+sinking-star replay overworld -i solving/overworld/gold/coverage/tour.txt \
+  --state --inspect-radius 10 > gold-tour.json
+```
+
+r68307 的这条路线在 152,153 帧访问 295 个关卡，终点为 (81,70,33)。检查三类原版分支：金库连接牌 115344129、东侧塔牌 115345722、等级牌 111245223、111245225、111245231、111245235 均应为 `rank_satisfied=true`。比较两个构建时，按实体 ID 对齐牌的 `rank_satisfied` 和冰的 `unfrozen`，省略字段取 `state.entity_defaults`。

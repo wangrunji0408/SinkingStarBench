@@ -1,0 +1,192 @@
+{
+  "route": "tour.txt",
+  "sha256": "cb090c13921101e3fe2d607b6d137ae546bd66dd18b421bc45c0441a392d40a7",
+  "checkpoints": [
+    {
+      "level": "worlds_collide_heroes_and_promesst_v4",
+      "bytes_consumed": 1869,
+      "frames": 18973
+    },
+    {
+      "level": "worlds_collide_heroes_and_stones",
+      "bytes_consumed": 2577,
+      "frames": 25723
+    },
+    {
+      "level": "worlds_collide_mirrors_and_stones_v2",
+      "bytes_consumed": 3892,
+      "frames": 39512
+    },
+    {
+      "level": "worlds_collide_alt",
+      "bytes_consumed": 4649,
+      "frames": 46382
+    },
+    {
+      "level": "worlds_collide_heroes_and_mirrors_v3",
+      "bytes_consumed": 4832,
+      "frames": 48127
+    },
+    {
+      "level": "worlds_collide_ps",
+      "bytes_consumed": 5084,
+      "frames": 53306
+    }
+  ],
+  "vault_arrivals": [
+    {
+      "tower": 87038892,
+      "endpoint": 111207371,
+      "bytes_consumed": 5819,
+      "frames": 67180,
+      "position": [
+        -22,
+        141,
+        0
+      ]
+    },
+    {
+      "tower": 115347314,
+      "endpoint": 111207381,
+      "bytes_consumed": 8514,
+      "frames": 97490,
+      "position": [
+        -5,
+        147,
+        0
+      ]
+    },
+    {
+      "tower": 87038888,
+      "endpoint": 111207375,
+      "bytes_consumed": 9670,
+      "frames": 118966,
+      "position": [
+        -8,
+        141,
+        0
+      ]
+    },
+    {
+      "tower": 87038882,
+      "endpoint": 111207373,
+      "bytes_consumed": 10539,
+      "frames": 127411,
+      "position": [
+        -8,
+        153,
+        0
+      ]
+    }
+  ],
+  "story_milestones": [
+    {
+      "name": "中心关 end1 通关",
+      "tick": 143187,
+      "position": [
+        -15.0,
+        147.0,
+        0.0
+      ]
+    },
+    {
+      "name": "北侧红牌解冻",
+      "tick": 143665,
+      "position": [
+        73.0,
+        116.0,
+        0.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "东侧红牌解冻",
+      "tick": 144194,
+      "position": [
+        131.0,
+        68.0,
+        0.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "南侧红牌解冻",
+      "tick": 144724,
+      "position": [
+        79.0,
+        19.0,
+        0.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "南侧睡莲发船后返回红牌",
+      "tick": 146069,
+      "position": [
+        79.0,
+        19.0,
+        0.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "中央三块压板 · 双门打开",
+      "tick": 148978,
+      "position": [
+        78.0,
+        76.0,
+        0.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "西侧红牌解冻",
+      "tick": 149521,
+      "position": [
+        29.0,
+        71.0,
+        0.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "西侧发射器就位",
+      "tick": 150292,
+      "position": [
+        30.0,
+        65.0,
+        0.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "东侧仰镜就位 · 紫光接通高层",
+      "tick": 152050,
+      "position": [
+        84.0,
+        72.0,
+        0.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "沿紫光升空",
+      "tick": 152074,
+      "position": [
+        83.0,
+        73.0,
+        35.0
+      ],
+      "group": "红牌谜题"
+    },
+    {
+      "name": "高层首次按 V 通关",
+      "tick": 152153,
+      "position": [
+        81.0,
+        70.0,
+        33.0
+      ]
+    }
+  ]
+}

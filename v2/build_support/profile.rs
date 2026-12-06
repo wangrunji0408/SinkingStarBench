@@ -16,7 +16,7 @@ pub fn supported(pe: &Pe, digest: &str) -> bool {
 // wrappers; a substring match would not reliably identify their meaning.
 pub const ALLOC: usize = 0x1000;
 pub fn host_services(patch: &mut BTreeMap<usize, (usize, String)>) {
-    for p in [0x1a4290, 0x4476e0, 0x1cc630, 0x165620, 0x3ad390] {
+    for p in [0x1a4290, 0x4476e0, 0x165620, 0x3ad390] {
         patch.insert(p, (1, "ret".into()));
     }
     for (p, v) in [
@@ -31,6 +31,7 @@ pub fn host_services(patch: &mut BTreeMap<usize, (usize, String)>) {
         patch.insert(p, (6, format!("movl ${v},%eax\nret")));
     }
     for (p, name) in [
+        (0x1cc630, "sound_observer"),
         (ALLOC, "alloc"),
         (0x1840, "alloc"),
         (0xba8c0, "sqrt"),

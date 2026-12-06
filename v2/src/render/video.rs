@@ -17,11 +17,11 @@ unsafe extern "C" {
     fn star_video_frame(p: *mut c_void, b: *const u8, i: u32, l: *const c_char) -> i32;
     fn star_video_close(p: *mut c_void);
     fn star_video_finish(p: *mut c_void, n: u32) -> i32;
-    fn star_video_probe(p: *const c_char, width: u32, height: u32, fps: u32) -> i64;
+    fn star_video_probe(p: *const c_char, width: u32, height: u32, fps: u32, audio: i32) -> i64;
 }
-pub fn probe(p: &Path, size: Dimensions, fps: u32) -> Res<u64> {
+pub fn probe(p: &Path, size: Dimensions, fps: u32, audio: bool) -> Res<u64> {
     let p = CString::new(p.as_os_str().as_encoded_bytes())?;
-    let n = unsafe { star_video_probe(p.as_ptr(), size.width, size.height, fps) };
+    let n = unsafe { star_video_probe(p.as_ptr(), size.width, size.height, fps, i32::from(audio)) };
     if n < 1 {
         return Err("invalid HEVC video track or duration".into());
     }
@@ -30,6 +30,7 @@ pub fn probe(p: &Path, size: Dimensions, fps: u32) -> Res<u64> {
 pub struct Video {
     v: *mut c_void,
     n: u32,
+    encoded: u32,
     size: Dimensions,
     overlay_frames: u32,
     track: BTreeMap<u64, Vec<String>>,
@@ -78,16 +79,14 @@ impl Video {
             size,
             overlay_frames: (2 * fps).div_ceil(5),
             n: 0,
+            encoded: 0,
             track,
             held: BTreeSet::new(),
             show: vec![],
             until: 0,
         })
     }
-    pub fn push(&mut self, b: &[u8]) -> Res<()> {
-        if b.len() != self.size.rgba_len() {
-            return Err("invalid GPU readback length".into());
-        }
+    pub fn advance_overlay(&mut self) {
         if self.n >= self.until {
             self.show.clear()
         }
@@ -114,6 +113,13 @@ impl Video {
                 self.until = self.n + self.overlay_frames;
             }
         }
+        self.n += 1;
+    }
+    pub fn push(&mut self, b: &[u8]) -> Res<()> {
+        if b.len() != self.size.rgba_len() {
+            return Err("invalid GPU readback length".into());
+        }
+        self.advance_overlay();
         let mut labels: Vec<_> = self.held.iter().cloned().collect();
         if self.show.len() > 6 {
             labels.push(format!("+{}", self.show.len() - 6));
@@ -125,14 +131,17 @@ impl Video {
                 .cloned(),
         );
         let labels = CString::new(labels.join(" "))?;
-        if unsafe { star_video_frame(self.v, b.as_ptr(), self.n, labels.as_ptr()) } == 0 {
+        if unsafe { star_video_frame(self.v, b.as_ptr(), self.encoded, labels.as_ptr()) } == 0 {
             return Err("HEVC frame failed".into());
         }
-        self.n += 1;
+        self.encoded += 1;
         Ok(())
     }
+    pub fn encoded_frames(&self) -> u32 {
+        self.encoded
+    }
     pub fn finish(&mut self) -> Res<()> {
-        if unsafe { star_video_finish(self.v, self.n) } == 0 {
+        if unsafe { star_video_finish(self.v, self.encoded) } == 0 {
             return Err("HEVC finish failed".into());
         }
         Ok(())

@@ -24,22 +24,9 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
-fn main() {
-    assert_eq!(
-        env::var("TARGET").unwrap(),
-        "x86_64-apple-darwin",
-        "use --target x86_64-apple-darwin"
-    );
-    println!("cargo:rerun-if-env-changed=GAME_ROOT");
-    let game = env::var_os("GAME_ROOT").map(PathBuf::from).unwrap_or_else(|| {
-        let home = PathBuf::from(env::var_os("HOME").unwrap());
-        let suffix = "steamapps/common/Order of the Sinking Star";
-        ["Library/Application Support/Steam", "Library/Application Support/CrossOver/Bottles/Steam/drive_c/Program Files (x86)/Steam"]
-            .iter().map(|base| home.join(base).join(suffix)).find(|dir| dir.join("sinking_star.exe").is_file())
-            .expect("Steam installation not found. Set GAME_ROOT to the directory containing sinking_star.exe (Windows Steam build r68307).")
-    });
+fn build_macos_renderer(out: &Path) {
     println!("cargo:rerun-if-changed=gpu");
-    let gpu_out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("gpu-worker");
+    let gpu_out = out.join("gpu-worker");
     assert!(
         Command::new("clang++")
             .args([
@@ -59,7 +46,7 @@ fn main() {
             .success(),
         "D3DMetal bridge build failed"
     );
-    let video = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("video.o");
+    let video = out.join("video.o");
     assert!(
         Command::new("clang")
             .args([
@@ -94,9 +81,35 @@ fn main() {
     }
     println!("cargo:rustc-link-arg-bin=sinking-star=-lobjc");
     println!("cargo:rustc-link-arg-bin=sinking-star=-Wl,-rpath,/usr/lib/swift");
+}
+
+fn main() {
+    let target = env::var("TARGET").unwrap();
+    let macos = match target.as_str() {
+        "x86_64-apple-darwin" => true,
+        "x86_64-unknown-linux-gnu" => false,
+        _ => panic!(
+            "unsupported target {target}; use x86_64-apple-darwin or x86_64-unknown-linux-gnu"
+        ),
+    };
+    println!("cargo:rerun-if-env-changed=GAME_ROOT");
+    let game = env::var_os("GAME_ROOT").map(PathBuf::from).unwrap_or_else(|| {
+        let home = PathBuf::from(env::var_os("HOME").unwrap());
+        let suffix = "steamapps/common/Order of the Sinking Star";
+        let bases: &[&str] = if macos {
+            &["Library/Application Support/Steam", "Library/Application Support/CrossOver/Bottles/Steam/drive_c/Program Files (x86)/Steam"]
+        } else {
+            &[".local/share/Steam", ".steam/steam"]
+        };
+        bases.iter().map(|base| home.join(base).join(suffix)).find(|dir| dir.join("sinking_star.exe").is_file())
+            .expect("Steam installation not found. Set GAME_ROOT to the directory containing sinking_star.exe (Windows Steam build r68307).")
+    });
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    if macos {
+        build_macos_renderer(&out);
+    }
     let exe = game.join("sinking_star.exe");
     let plat = Path::new("platform.s").canonicalize().unwrap();
-    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let replay_key_path = out.join("challenge-replay-key.bin");
     match fs::metadata(&replay_key_path) {
         Ok(metadata) => assert_eq!(metadata.len(), 32),
@@ -129,6 +142,7 @@ fn main() {
         "build_support/offsets.txt",
         "build_support/stages.rs",
         "build_support/movie.s",
+        "build_support/platform.inc",
         "build_support/stage_ends.txt",
         "build_support/meshes.rs",
     ] {
@@ -184,11 +198,21 @@ fn main() {
         )
         .unwrap();
     }
+    writeln!(
+        globals,
+        "#[allow(dead_code)] pub const DATA_LEN:usize={};",
+        image.len() - data
+    )
+    .unwrap();
     fs::write(out.join("globals.rs"), globals).unwrap();
     println!("cargo:rustc-env=STAR_SOURCE_SHA256={source_hash}");
     fs::write(out.join("text.bin"), &image[text..data]).unwrap();
     fs::write(out.join("data.bin"), &image[data..]).unwrap();
-    let mut code = String::from(".section __GLUE,__text,regular,pure_instructions\n");
+    // Long overworld routes retain undo allocations across all four regions.
+    let mut code = String::from(concat!(
+        include_str!("build_support/platform.inc"),
+        "\n.set Lheap_size, 0x76000000\nSTAR_GLUE\n"
+    ));
     code += &fs::read_to_string(plat).unwrap();
     code += "\nLreturn:\n";
     let regs = [
@@ -214,27 +238,53 @@ fn main() {
             starts.insert(ctor - base);
         }
     }
+    starts.extend([
+        0x204e10, 0x25f980, 0x287b70, 0xb7410, 0x253870, 0x19deb0, 0x1dead0,
+    ]);
     let mut labels = starts.clone();
     let mut patch = BTreeMap::new();
     stages::install(&pe, &a, &mut code, &mut patch, &mut labels);
+    // Returning to the Skipping Stones boat with the Impeller selects an
+    // outro whose first subtitle event is victory. Replay has no dialogue
+    // player. Keep the native inventory checks and treasure bookkeeping, and
+    // run the same transition where the outro would start.
+    let boat_outro = 0x3237c1;
+    assert_eq!(
+        &image[boat_outro..boat_outro + 5],
+        &[0xe8, 0xba, 0xa8, 0xf3, 0xff]
+    );
+    labels.insert(boat_outro + 5);
+    patch.insert(boat_outro, (5, "jmp Lboat_outro".into()));
+    writeln!(
+        code,
+        "Lboat_outro:\nmovq 0x90(%rcx),%rdx\nxorps %xmm2,%xmm2\ncall Lpc{:x}\njmp Lpc{:x}",
+        a["STORY_VICTORY"],
+        boat_outro + 5,
+    )
+    .unwrap();
     // The accepted named transition receives two Jai strings. Save the target
     // header before the original scene lookup; unnamed puzzle exits skip this site.
     let switch = a["NAMED_TRANSITION"];
     labels.insert(switch + 6);
     patch.insert(switch, (6, "jmp Lcapture_target".into()));
-    writeln!(code, "Lcapture_target:
+    writeln!(
+        code,
+        "Lcapture_target:
 movq (%r8),%rbx
-movq %rbx,_star_transition_target(%rip)
+movq %rbx,CNAME(star_transition_target)(%rip)
 movq 8(%r8),%rbx
-movq %rbx,_star_transition_target+8(%rip)
+movq %rbx,CNAME(star_transition_target)+8(%rip)
 movq %r9,%rbx
 movq %r8,%r14
 jmp Lpc{:x}
 .data
 .p2align 3
-.globl _star_transition_target
-_star_transition_target: .quad 0,0
-.section __GLUE,__text,regular,pure_instructions", switch + 6).unwrap();
+.globl CNAME(star_transition_target)
+CNAME(star_transition_target): .quad 0,0
+STAR_GLUE",
+        switch + 6
+    )
+    .unwrap();
     let observer = a["PARTICLE_REQUEST"];
     assert_eq!(
         &image[observer..observer + 6],
@@ -242,8 +292,33 @@ _star_transition_target: .quad 0,0
     );
     labels.insert(observer + 6);
     patch.insert(observer, (6, "jmp Lparticle_observer".into()));
+    // This branch starts the overworld X/Activator flash. The countdown is
+    // advanced in the retail visual update, outside the headless scheduler.
+    let activator = 0x2912e5;
+    assert_eq!(
+        &image[activator..activator + 10],
+        &[0xc7, 0x85, 0x94, 0x03, 0, 0, 0, 0, 0, 0]
+    );
+    labels.insert(activator + 10);
+    patch.insert(activator, (10, "jmp Lactivator_observer".into()));
+    let clone = a["COPY_ENTITY"];
+    assert_eq!(
+        &image[clone..clone + 8],
+        &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54]
+    );
+    labels.insert(clone + 8);
+    patch.insert(clone, (8, "jmp Lclone_observer".into()));
+    // After the baby dragon grows, the retail render loader supplies the
+    // adult dragon's animation graph before the game selects StateInactive.
+    let adult = 0x341dc0;
+    assert_eq!(&image[adult..adult + 5], &[0xf3, 0x0f, 0x10, 0x56, 0x48]);
+    labels.insert(adult + 5);
+    patch.insert(adult, (5, "jmp Ladult_observer".into()));
     code += &include_str!("build_support/movie.s")
-        .replace("Lparticle_resume", &format!("Lpc{:x}", observer + 6));
+        .replace("Lparticle_resume", &format!("Lpc{:x}", observer + 6))
+        .replace("Lactivator_resume", &format!("Lpc{:x}", activator + 10))
+        .replace("Lclone_resume", &format!("Lpc{:x}", clone + 8))
+        .replace("Ladult_resume", &format!("Lpc{:x}", adult + 5));
     // The EXE has both packed and lossless history writers. A wrap can move a lily
     // by the board width; packed_lilies.jai can encode only -1, 0 or +1 on each axis.
     // Keep the original move records and select the regular writer in that case.
@@ -315,13 +390,38 @@ Lpose_available:
 "#
     );
     let mut dispatch = String::from("unsafe fn original(pc:usize){match pc{\n");
+    // These slices start after the PE prologue has aligned the stack. Native
+    // x86-64 faults on the aligned SIMD spills that Rosetta accepts there.
+    let framed_stages = [
+        "REGISTER_DEFAULTS",
+        "START_SCENE",
+        "BUILD_GRIDS_A",
+        "BUILD_GRIDS_B",
+        "BUILD_GRIDS_C",
+        "ROVER_SETUP",
+        "SCHEDULE",
+        "CLEAR_TRANSITION",
+        "STEP_PHASE",
+    ]
+    .map(|name| a[name]);
     for &pc in &starts {
-        writeln!(code,"Llaunch{pc:x}:\npushq %rbx\npushq %rbp\npushq %r12\npushq %r13\npushq %r14\npushq %r15\nmovq %rsp,Lhostsp(%rip)\nmovl ${pc},Lstage(%rip)\nmovl $0x2e0008,%esp\nmovq $0x2ff000,(%rsp)\npushq Lregs+120(%rip)\npopfq").unwrap();
+        let guest_sp = if !macos && framed_stages.contains(&pc) {
+            0x2e0000
+        } else {
+            0x2e0008
+        };
+        writeln!(code,"Llaunch{pc:x}:\npushq %rbx\npushq %rbp\npushq %r12\npushq %r13\npushq %r14\npushq %r15\nmovq %rsp,Lhostsp(%rip)\nmovl ${pc},Lstage(%rip)\nmovl ${guest_sp:#x},%esp\nmovq $0x2ff000,(%rsp)\npushq Lregs+120(%rip)\npopfq").unwrap();
         for (i, r) in regs.iter().enumerate() {
             writeln!(code, "movq Lregs+{}(%rip),%{r}", i * 8).unwrap();
         }
         for i in 0..16 {
             writeln!(code, "movups Lregs+{}(%rip),%xmm{i}", 128 + i * 16).unwrap();
+        }
+        if pc == a["STEP_PHASE"] {
+            // This stage starts inside the frame update. Restore the manager
+            // spill and the scratch pointer set by its omitted caller. The
+            // prelude cleanup writes through r13 and reads back [rsp+0x950].
+            code += "movq %rsi,0x68(%rsp)\nleaq 0x950(%rsp),%r13\n";
         }
         writeln!(code, "jmp Lpc{pc:x}").unwrap();
         writeln!(
@@ -333,6 +433,15 @@ Lpose_available:
     dispatch += "_=>panic!(\"unknown game routine {pc:x}\"),}}";
     fs::write(out.join("dispatch.rs"), dispatch).unwrap();
     profile::host_services(&mut patch);
+    // Preserve the native temporary-storage allocator once a replay has
+    // installed its frame arena. Its first three instructions are pushes.
+    assert_eq!(
+        &image[profile::ALLOC..profile::ALLOC + 6],
+        &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55]
+    );
+    patch.insert(profile::ALLOC, (6, "jmp Ltemporary".into()));
+    labels.insert(profile::ALLOC + 6);
+
     // Resolve only the shipping game's DLL import thunks. Unimplemented imports trap.
     let mut names = BTreeMap::new();
     let mut d = pe.imports;
@@ -359,7 +468,10 @@ Lpose_available:
         if let Some(&name) = names.get(&dst) {
             let txt = match name {
                 "memcpy" | "memset" | "memcmp" | "memmove" => format!("jmp L{name}"),
-                "GetCurrentThreadId"
+                // Preserve the award in the guest save; offline replay does not notify Steam.
+                "SteamAPI_ISteamUserStats_SetAchievement" => "movl $1,%eax\nret".into(),
+                "ReleaseSemaphore"
+                | "GetCurrentThreadId"
                 | "EnterCriticalSection"
                 | "LeaveCriticalSection"
                 | "DeleteCriticalSection"
@@ -369,14 +481,17 @@ Lpose_available:
                 | "Sleep"
                 | "UnmapViewOfFile"
                 | "CloseHandle" => "movl $1,%eax\nret".into(),
-                "TlsAlloc" | "TlsGetValue" | "free" => "movl $0,%eax\nret".into(),
-                "CreateFileW"
+                "TlsAlloc" | "TlsGetValue" => "movl $0,%eax\nret".into(),
+                "GetSystemTimePreciseAsFileTime"
+                | "CreateFileW"
                 | "CreateFileMappingW"
                 | "MapViewOfFile"
                 | "GetFileSizeEx"
+                | "SetFilePointerEx"
                 | "ReadFile"
                 | "MultiByteToWideChar"
                 | "WideCharToMultiByte"
+                | "free"
                 | "malloc"
                 | "realloc"
                 | "calloc"
@@ -384,7 +499,7 @@ Lpose_available:
                 | "QueryPerformanceFrequency" => {
                     writeln!(
                         code,
-                        "Lsvc{i:x}:\njmpq *Lhost{i:x}(%rip)\nLhost{i:x}:\n.quad _star_{name}"
+                        "Lsvc{i:x}:\njmpq *Lhost{i:x}(%rip)\nLhost{i:x}:\n.quad CNAME(star_{name})"
                     )
                     .unwrap();
                     format!("jmp Lsvc{i:x}")
@@ -394,11 +509,7 @@ Lpose_available:
             patch.insert(i, (6, txt));
         }
     }
-    writeln!(
-        code,
-        ".section __GAME,__text,regular,pure_instructions\n.org {text},0xcc"
-    )
-    .unwrap();
+    writeln!(code, "STAR_TEXT\n.org {text},0xcc").unwrap();
     let mut pos = text;
     labels.extend(patch.keys());
     for i in labels {
@@ -413,21 +524,22 @@ Lpose_available:
             pos += n;
         }
     }
-    writeln!(code,".incbin \"text.bin\",{}\n.section __STOP,__text,regular,pure_instructions\n.org 0x2000\nud2\n.org 0x2100\nret\n.org 0x3000\njmpq *0(%rip)\n.quad Lreturn",pos-text).unwrap();
-    code += ".section __BRIDGE,__data\n.p2align 4\nLregs:\n.space 120\n.quad 2\n.space 256\nLhostsp:\n.quad 0\nLstage:\n.quad 0\nLcursor:\n.quad 0x2000000\n.data\n";
+    writeln!(code,".incbin \"text.bin\",{}\nSTAR_STOP\n.org 0x2000\nud2\n.org 0x2100\nret\n.org 0x3000\njmpq *0(%rip)\n.quad Lreturn",pos-text).unwrap();
+    code += "STAR_BRIDGE\n.p2align 4\nLregs:\n.space 120\n.quad 2\n.space 256\nLhostsp:\n.quad 0\nLstage:\n.quad 0\nLcursor:\n.quad 0x2000000\n.data\n";
     for (s, label) in [
         ("guest_cursor", "Lcursor"),
         ("guest_registers", "Lregs"),
-        ("base_world", "_game_world"),
-        ("base_heap", "_game_heap"),
-        ("base_data", "_game_data"),
+        ("base_world", "Lworld"),
+        ("base_heap", "Lheap"),
+        ("heap_end", "Lheap + Lheap_size"),
+        ("base_data", "Ldata"),
     ] {
-        writeln!(code, ".globl _{s}\n_{s}:\n.quad {label}").unwrap();
+        writeln!(code, ".globl CNAME({s})\nCNAME({s}):\n.quad {label}").unwrap();
     }
     for &pc in &starts {
         writeln!(
             code,
-            ".globl _invoke_{pc:x}\n_invoke_{pc:x}:\n.quad Llaunch{pc:x}"
+            ".globl CNAME(invoke_{pc:x})\nCNAME(invoke_{pc:x}):\n.quad Llaunch{pc:x}"
         )
         .unwrap();
     }
@@ -440,28 +552,74 @@ Lpose_available:
     ] {
         writeln!(
             code,
-            ".globl _run_{name}\n_run_{name}:\n.quad Llaunch{pc:x}"
+            ".globl CNAME(run_{name})\nCNAME(run_{name}):\n.quad Llaunch{pc:x}"
         )
         .unwrap();
     }
-    writeln!(code,".zerofill __WORLD,__bss,_game_world,0x1fc000,12\n.zerofill __HEAP,__bss,_game_heap,0x3e000000,12\n.section __GDATA,__data\n_game_data:\n.incbin \"data.bin\",0").unwrap();
-    fs::write(out.join("game.s"), code).unwrap();
+    writeln!(
+        code,
+        "STAR_MEMORY\nSTAR_DATA\nLdata:\n.incbin \"data.bin\",0"
+    )
+    .unwrap();
+    code += "\nSTAR_STACK_NOTE\n";
+    fs::write(out.join("game.S"), code).unwrap();
     assert!(
         Command::new("clang")
             .current_dir(&out)
-            .args(["-arch", "x86_64", "-c", "game.s", "-o", "game.o"])
+            .arg(format!("--target={target}"))
+            .args(["-c", "game.S", "-o", "game.o"])
             .status()
             .unwrap()
             .success()
     );
+    let link_layout = if macos {
+        format!(
+            "-Wl,-no_compact_unwind,-pagezero_size,0x1000,-no_pie,-segaddr,__TEXT,0x100000000,-segaddr,__WORLD,0x100000,-segaddr,__STOP,0x2fc000,-segaddr,__HEAP,0x2000000,-segaddr,__GAME,{base:#x},-segaddr,__GDATA,{:#x},-segaddr,__BRIDGE,0x141200000,-segaddr,__GLUE,0x141300000,-segprot,__GAME,rx,rx,-segprot,__GLUE,rx,rx,-segprot,__STOP,rx,rx",
+            base + data
+        )
+    } else {
+        // An ordinary host image at 0x400000 is out of rel32 range of the guest
+        // bridge. Keep the host near the PE image and keep ASLR off for the image.
+        let script = out.join("game.ld");
+        fs::write(
+            &script,
+            format!(
+                r#"
+SECTIONS {{
+  .star_world  0x100000 (NOLOAD) : {{ KEEP(*(.star_world)) }}
+  .star_stop   0x2fc000          : {{ KEEP(*(.star_stop)) }}
+  .star_heap  0x2000000 (NOLOAD) : {{ KEEP(*(.star_heap)) }}
+  .interp 0x100001000 : {{ *(.interp) }}
+}}
+INSERT BEFORE .note.gnu.build-id;
+SECTIONS {{
+  .star_text   {base:#x}          : {{ KEEP(*(.star_text)) }}
+  .star_data   {:#x}          : {{ KEEP(*(.star_data)) }}
+  .star_bridge 0x141200000       : {{ KEEP(*(.star_bridge)) }}
+  .star_glue   0x141300000       : {{ KEEP(*(.star_glue)) }}
+}}
+INSERT AFTER .bss;
+"#,
+                base + data
+            ),
+        )
+        .unwrap();
+        format!(
+            "-Wl,-no-pie,--image-base=0x10000,--build-id=sha1,-T,{}",
+            script.display()
+        )
+    };
     for bin in ["sinking-star", "sinking-star-challenge"] {
         println!(
             "cargo:rustc-link-arg-bin={bin}={}",
             out.join("game.o").display()
         );
-        println!(
-            "cargo:rustc-link-arg-bin={bin}=-Wl,-no_compact_unwind,-pagezero_size,0x1000,-no_pie,-segaddr,__TEXT,0x100000000,-segaddr,__WORLD,0x100000,-segaddr,__STOP,0x2fc000,-segaddr,__HEAP,0x2000000,-segaddr,__GAME,{base:#x},-segaddr,__GDATA,{:#x},-segaddr,__BRIDGE,0x141200000,-segaddr,__GLUE,0x141300000,-segprot,__GAME,rx,rx,-segprot,__GLUE,rx,rx,-segprot,__STOP,rx,rx",
-            base + data
-        );
+        if !macos {
+            // Choose Scrt1/crtbeginS, whose references can reach the high host image.
+            // The linker itself receives -no-pie, keeping the output at fixed addresses.
+            println!("cargo:rustc-link-arg-bin={bin}=-pie");
+            println!("cargo:rustc-link-arg-bin={bin}=-fuse-ld=lld");
+        }
+        println!("cargo:rustc-link-arg-bin={bin}={link_layout}");
     }
 }

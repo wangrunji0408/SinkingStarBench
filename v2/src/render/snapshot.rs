@@ -25,6 +25,60 @@ pub(super) const FIELDS: [&str; 18] = [
     "tint_color_b.z",
     "tint_color_b.w",
 ];
+pub(super) fn visible(e: &J) -> bool {
+    e["render_visible"].as_bool().unwrap_or_else(|| {
+        e["exists"] == true
+            && e["dead"] == false
+            && !(e["type"] == "Freezer" && num(&e["f"]["unfrozen"]) != 0)
+    })
+}
+
+#[derive(Clone, Copy)]
+enum Exit {
+    Thaw,
+    MonsterDeath,
+}
+impl Exit {
+    fn duration(self) -> f64 {
+        match self {
+            // Both original Freezer open clips have 71 samples at 30 Hz.
+            Self::Thaw => 70. / 30.,
+            // The original monster visual update increases dead_t at 0.25/s.
+            Self::MonsterDeath => 4.,
+        }
+    }
+}
+#[derive(Clone, Copy)]
+struct Ramp {
+    from: f64,
+    target: f64,
+    since: f64,
+}
+impl Ramp {
+    fn settled(target: f64, since: f64) -> Self {
+        Self {
+            from: target,
+            target,
+            since,
+        }
+    }
+    fn at(self, now: f64, rate: f64) -> f64 {
+        let step = (now - self.since).max(0.) * rate;
+        self.from + (self.target - self.from).clamp(-step, step)
+    }
+    fn retarget(&mut self, target: f64, now: f64, rate: f64) {
+        if self.target != target {
+            *self = Self {
+                from: self.at(now, rate),
+                target,
+                since: now,
+            };
+        }
+    }
+}
+// Rates from the original teleporter visual update (0x140413123).
+const PAD_ENABLED_RATE: f64 = 0.3;
+const PAD_DISCOVERED_RATE: f64 = 3.;
 #[derive(Default)]
 struct TrailerGroups {
     guys: Vec<u64>,
@@ -57,6 +111,7 @@ pub struct Scene {
     initial: HashMap<u64, J>,
     auth: J,
     base: Vec<u8>,
+    started: bool,
     patch_overworld: bool,
     offsets: HashMap<u64, usize>,
     charm: J,
@@ -65,6 +120,8 @@ pub struct Scene {
     active: Vec<J>,
     templates: HashSet<String>,
     ongoing: HashMap<(String, u64, u64), (u64, f64)>,
+    exiting: BTreeMap<u64, (Exit, f64)>,
+    pad_display: HashMap<u64, (Ramp, Ramp)>,
     serial: u64,
 }
 impl Scene {
@@ -79,6 +136,7 @@ impl Scene {
                 .collect(),
             auth: setup["authored"].clone(),
             base: vec![],
+            started: false,
             patch_overworld: init["level"] == "overworld",
             offsets: HashMap::new(),
             charm: J::Null,
@@ -90,13 +148,36 @@ impl Scene {
                 .map(|v| v.as_str().unwrap().into())
                 .collect(),
             ongoing: HashMap::new(),
+            exiting: BTreeMap::new(),
+            pad_display: HashMap::new(),
             serial: 0,
         }
     }
-    pub fn update(&mut self, dir: &Path, w: &mut super::assets::Assets, f: &J) -> Res<Option<J>> {
-        let mut shape = self.base.is_empty() || self.bard != f["bardVisual"]["targets"];
+    pub fn record_fog_sample(&self, f: &J, history: &mut Vec<u8>) {
+        let family = num(&f["family"]);
+        let player = self.groups.guys.iter().find_map(|id| {
+            let e = &self.entities[id];
+            (num(&e["f"]["turn_order_id"]) == family).then_some(e)
+        });
+        history.extend(val(&f["gameSeconds"]).to_le_bytes());
+        for axis in ["position.x", "position.y", "position.z"] {
+            let p = player.map_or(f64::NAN, |e| val(&e["f"][axis]));
+            put_f(history, p);
+        }
+        put_u(history, player.map_or(0, |e| num(&e["f"]["group_id"])));
+    }
+    pub fn opening_freezers(&self, now: f64) -> impl Iterator<Item = (u64, f64)> + '_ {
+        self.exiting
+            .iter()
+            .filter_map(move |(&id, &(kind, start))| {
+                matches!(kind, Exit::Thaw).then_some((id, now - start))
+            })
+    }
+    fn advance(&mut self, f: &J) -> (bool, Vec<J>) {
+        let first = !self.started;
+        self.started = true;
+        let mut shape = first || self.bard != f["bardVisual"]["targets"];
         self.bard = f["bardVisual"]["targets"].clone();
-        let first = self.base.is_empty();
         let now = val(&f["gameSeconds"]);
         let mut events = vec![];
         if first {
@@ -110,13 +191,44 @@ impl Scene {
         events.extend(vecj(&f["visualEvents"]).iter().cloned());
         for e in vecj(&f["changes"]) {
             let id = num(&e["id"]);
+            let mut e = e.clone();
+            if e["type"] == "Teleporter" {
+                let target = val(&e["f"]["enabled_t_target"]);
+                let seen = if num(&e["f"]["discovered"]) != 0 {
+                    1.
+                } else {
+                    0.
+                };
+                let (enabled, discovered) = self
+                    .pad_display
+                    .entry(id)
+                    .or_insert_with(|| (Ramp::settled(target, now), Ramp::settled(seen, now)));
+                enabled.retarget(target, now, PAD_ENABLED_RATE);
+                discovered.retarget(seen, now, PAD_DISCOVERED_RATE);
+            } else {
+                self.pad_display.remove(&id);
+            }
             if let Some(old) = self.entities.get(&id) {
-                shape |= ["type", "exists", "dead"].iter().any(|&k| old[k] != e[k])
-                    || ["entity_flags", "mesh", "materials"]
-                        .iter()
-                        .any(|&k| old["f"][k] != e["f"][k]);
                 let a = &e["f"];
                 let b = &old["f"];
+                match e["type"].as_str() {
+                    Some("Freezer")
+                        if old["exists"] == true
+                            && num(&b["unfrozen"]) == 0
+                            && (num(&a["unfrozen"]) != 0 || e["exists"] == false) =>
+                    {
+                        self.exiting.insert(id, (Exit::Thaw, now));
+                    }
+                    Some("Monster") if old["dead"] == false && e["dead"] == true => {
+                        self.exiting.insert(id, (Exit::MonsterDeath, now));
+                    }
+                    _ if visible(&e) => {
+                        // Undo can restore a barrier while the worker still
+                        // has an opening pose attached to its mesh.
+                        shape |= self.exiting.remove(&id).is_some();
+                    }
+                    _ => (),
+                }
                 let effect = match e["type"].as_str().unwrap_or("") {
                     "Gate" if num(&a["silent"]) == 0 && a["open"] != b["open"] => Some(format!(
                         "Gate{}{}",
@@ -164,7 +276,7 @@ impl Scene {
                     "Monster" if old["dead"] == false && e["dead"] == true => {
                         Some("MonsterDissolve".into())
                     }
-                    "Freezer" if old["exists"] == true && e["exists"] == false => {
+                    "Freezer" if matches!(self.exiting.get(&id), Some((Exit::Thaw, start)) if *start == now) => {
                         Some("RemoveFreezer".into())
                     }
                     "Mirror" if old["exists"] == true && e["exists"] == false => Some(
@@ -178,8 +290,26 @@ impl Scene {
                     _ => None,
                 };
                 if let Some(name) = effect {
-                    events.push(json!({"name":name,"position":e["p"],"orientation":[a["orientation.x"],a["orientation.y"],a["orientation.z"],a["orientation.w"]],"attach":id,"time":now,"mode":if e["type"]=="Gate"{1}else{0}}));
+                    // Some native transitions (notably a queued thaw or a tower
+                    // enabling its pad) already requested this exact effect.
+                    let duplicate = events.iter().any(|v| {
+                        v["name"].as_str() == Some(&name)
+                            && vecj(&v["position"]).len() == 3
+                            && vecj(&v["position"])
+                                .iter()
+                                .zip(vecj(&e["p"]))
+                                .all(|(x, y)| (val(x) - val(y)).abs() < 0.05)
+                    });
+                    if !duplicate {
+                        events.push(json!({"name":name,"position":e["p"],"orientation":[a["orientation.x"],a["orientation.y"],a["orientation.z"],a["orientation.w"]],"attach":id,"time":now,"mode":if e["type"]=="Gate"{1}else{0}}));
+                    }
                 }
+                e["render_visible"] = (visible(&e) || self.exiting.contains_key(&id)).into();
+                shape |= old["type"] != e["type"]
+                    || visible(old) != visible(&e)
+                    || ["entity_flags", "mesh", "materials"]
+                        .iter()
+                        .any(|&k| old["f"][k] != e["f"][k]);
             } else if e["type"] != "Temporary_Splash" {
                 shape = true
             }
@@ -191,14 +321,32 @@ impl Scene {
             } else {
                 self.transmuted.remove(&id);
             }
-            self.entities.insert(id, e.clone());
+            self.entities.insert(id, e);
         }
         for id in vecj(&f["removed"]) {
-            self.transmuted.remove(&num(id));
-            if let Some(e) = self.entities.remove(&num(id)) {
+            let id = num(id);
+            self.transmuted.remove(&id);
+            self.pad_display.remove(&id);
+            if let Some(e) = self
+                .entities
+                .get_mut(&id)
+                .filter(|_| self.exiting.contains_key(&id))
+            {
+                e["exists"] = false.into();
+            } else if let Some(e) = self.entities.remove(&id) {
                 shape |= e["type"] != "Temporary_Splash";
             }
         }
+        self.exiting.retain(|id, (kind, start)| {
+            if now - *start < kind.duration() {
+                true
+            } else {
+                let e = self.entities.get_mut(id).unwrap();
+                e["render_visible"] = false.into();
+                shape = true;
+                false
+            }
+        });
         if shape {
             self.groups = TrailerGroups::from_entities(&self.entities);
         }
@@ -265,8 +413,22 @@ impl Scene {
             all.push(e);
         }
         self.ongoing = next;
+        (shape, all)
+    }
+    pub fn update(
+        &mut self,
+        dir: &Path,
+        w: &mut super::assets::Assets,
+        f: &J,
+        write_snapshot: bool,
+    ) -> Res<Option<J>> {
+        let (shape, all) = self.advance(f);
         let mut resources = None;
-        if shape {
+        if !write_snapshot {
+            self.base.clear();
+            return Ok(None);
+        }
+        if shape || self.base.is_empty() {
             let r = w.world(&self.entities, &self.initial, vecj(&self.bard))?;
             self.charm = r["charm"].clone();
             let path = dir.join("world.snapshot");
@@ -420,14 +582,20 @@ impl Scene {
                 "Switch" => ["pressed", "", "", ""],
                 "Door" => ["open", "enabled_state", "glow_t_target", "broken_t"],
                 "Checkpoint" => ["triggered", "", "", ""],
-                _ => ["discovered", "", "enabled_t_target", ""],
+                _ => ["discovered", "", "", ""],
             };
             put_u(b, num(&e["id"]));
             let a = &e["f"];
             put_u(b, num(&a[k[0]]));
             put_u(b, num(&a[k[1]]));
-            put_f(b, val(&a[k[2]]));
-            put_f(b, val(&a[k[3]]))
+            if let Some(&(enabled, discovered)) = self.pad_display.get(id) {
+                let now = val(&f["gameSeconds"]);
+                put_f(b, enabled.at(now, PAD_ENABLED_RATE));
+                put_f(b, discovered.at(now, PAD_DISCOVERED_RATE));
+            } else {
+                put_f(b, val(&a[k[2]]));
+                put_f(b, val(&a[k[3]]));
+            }
         }
         put_u(b, self.transmuted.len() as u64);
         for id in &self.transmuted {
@@ -458,5 +626,92 @@ impl Scene {
             put_u(b, n.len() as u64);
             b.extend(n.as_bytes());
         }
+        put_u(b, 0x56495331); // presentation states that aren't particle groups
+        put_u(
+            b,
+            self.exiting
+                .values()
+                .filter(|(kind, _)| matches!(kind, Exit::MonsterDeath))
+                .count() as u64,
+        );
+        let now = val(&f["gameSeconds"]);
+        for (&id, &(kind, start)) in &self.exiting {
+            if matches!(kind, Exit::MonsterDeath) {
+                put_u(b, id);
+                put_f(b, ((now - start) / kind.duration()).clamp(0., 1.));
+            }
+        }
+        let mut pulses = BTreeMap::new();
+        for e in events.iter().filter(|e| e["name"] == "ActivatorPulse") {
+            let id = num(&e["attach"]);
+            let age = (now - val(&e["time"])).max(0.);
+            let success = e["success"] == true;
+            if age < if success { 1.2 } else { 3. } && self.entities.get(&id).is_some_and(visible) {
+                pulses.insert(id, (age, success));
+            }
+        }
+        put_u(b, pulses.len() as u64);
+        for (id, (age, success)) in pulses {
+            put_u(b, id);
+            put_f(b, age);
+            put_u(b, success as u64);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn freezer_keeps_its_mesh_until_the_open_clip_finishes() {
+        let mut scene = Scene::new(&J::Null, &J::Null);
+        let freezer = |thawed: bool| {
+            json!({"id": 1, "type": "Freezer", "exists": true, "dead": false,
+                "p": [1, 2, 0], "f": {"unfrozen": thawed as u8}})
+        };
+        scene.advance(&json!({"gameSeconds": 0., "changes": [freezer(false)]}));
+        let native = json!({"name": "RemoveFreezer", "position": [1, 2, 0], "time": 1.});
+        let (_, events) = scene.advance(&json!({"gameSeconds": 1., "changes": [freezer(true)],
+            "visualEvents": [native]}));
+        assert_eq!(
+            events.len(),
+            1,
+            "do not duplicate the native particle request"
+        );
+        scene.advance(&json!({"gameSeconds": 3.}));
+        assert!(visible(&scene.entities[&1]));
+        assert_eq!(scene.opening_freezers(3.).collect::<Vec<_>>(), [(1, 2.)]);
+        let (shape, _) = scene.advance(&json!({"gameSeconds": 3.4}));
+        assert!(shape);
+        assert!(!visible(&scene.entities[&1]));
+    }
+
+    #[test]
+    fn simultaneous_monster_deaths_survive_into_later_frames_and_undo() {
+        let mut scene = Scene::new(&J::Null, &J::Null);
+        let monster = |id, dead| {
+            json!({"id": id, "type": "Monster", "exists": true, "dead": dead,
+                "p": [id, 0, 0], "f": {}})
+        };
+        scene.advance(
+            &json!({"gameSeconds": 0., "changes": [monster(1, false), monster(2, false)]}),
+        );
+        let (_, events) = scene
+            .advance(&json!({"gameSeconds": 1., "changes": [monster(1, true), monster(2, true)]}));
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| e["name"] == "MonsterDissolve")
+                .count(),
+            2
+        );
+        scene.advance(&json!({"gameSeconds": 2., "changes": [monster(1, false)]}));
+        assert_eq!(scene.exiting.keys().copied().collect::<Vec<_>>(), [2]);
+        assert!(visible(&scene.entities[&1]));
+        assert!(visible(&scene.entities[&2]));
+        scene.advance(&json!({"gameSeconds": 5.}));
+        assert!(visible(&scene.entities[&1]));
+        assert!(!visible(&scene.entities[&2]));
     }
 }

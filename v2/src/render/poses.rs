@@ -1,12 +1,9 @@
 // Original animation tracks are compiled once per clip. Sample and blend local
 // joints here before composing parent transforms and applying inverse bind poses.
 use super::io::*;
+use super::snapshot::Scene;
 use serde_json::Value as J;
-use std::{
-    collections::{BTreeMap, HashMap},
-    fs,
-    path::Path,
-};
+use std::{collections::HashMap, fs, path::Path};
 type Mat = [f32; 16];
 type Local = [f32; 16]; // translation(3), xyzw(4), scale matrix(9)
 struct Clip {
@@ -30,6 +27,33 @@ impl Clip {
             inv,
             samples,
         })
+    }
+    fn sample(&self, phase: f64, joint: usize) -> Local {
+        let i = phase as usize % self.frames;
+        let n = self.parents.len();
+        mix(
+            &self.samples[i * n + joint],
+            &self.samples[((i + 1) % self.frames) * n + joint],
+            phase.fract() as f32,
+        )
+    }
+    fn record_pose(&self, b: &mut Vec<u8>, id: u64, mut local: impl FnMut(usize) -> Local) {
+        let mut globals: Vec<Mat> = Vec::with_capacity(self.parents.len());
+        for (j, &parent) in self.parents.iter().enumerate() {
+            let m = matrix(&local(j));
+            globals.push(if parent >= 0 {
+                mul(&globals[parent as usize], &m)
+            } else {
+                m
+            });
+        }
+        put_u(b, id);
+        put_u(b, self.order.len() as u64);
+        for (&j, inv) in self.order.iter().zip(&self.inv) {
+            for f in &mul(&globals[j], inv)[..12] {
+                b.extend(f.to_le_bytes())
+            }
+        }
     }
 }
 fn mix(a: &Local, b: &Local, w: f32) -> Local {
@@ -102,6 +126,7 @@ struct Motion {
 pub struct Poses {
     rigs: HashMap<String, J>,
     clips: HashMap<(String, String), Clip>,
+    freezer_clips: HashMap<String, Clip>,
     state: HashMap<String, Motion>,
 }
 impl Poses {
@@ -110,15 +135,19 @@ impl Poses {
         w: &mut super::assets::Assets,
         dir: &Path,
         frame: &J,
-        ents: &BTreeMap<u64, J>,
+        scene: &Scene,
     ) -> Res<()> {
         let mut b = vec![0; 4];
         let mut records = 0u32;
-        let tick = val(&frame["gameSeconds"]) * 60.;
+        let ents = &scene.entities;
+        let now = val(&frame["gameSeconds"]);
+        let tick = now * 60.;
         for (id, tag) in frame["tags"].as_object().ok_or("missing tags")? {
-            let e = &ents[&id.parse()?];
+            let Some(e) = ents.get(&id.parse()?) else {
+                continue;
+            };
             let mesh = e["f"]["mesh"].as_str().unwrap_or("");
-            if mesh.is_empty() || e["exists"] != true || e["dead"] == true {
+            if mesh.is_empty() || !super::snapshot::visible(e) {
                 continue;
             }
             if !self.rigs.contains_key(mesh) {
@@ -181,39 +210,37 @@ impl Poses {
             if frame["animationNodes"][id]["loop"] == false {
                 phase = phase.min((c.frames - 1) as f64)
             }
-            let i = phase as usize % c.frames;
             let n = c.parents.len();
             let beta = if state.blend > 0. {
                 ((age + 2.) / state.blend).min(1.) as f32
             } else {
                 1.
             };
-            let mut globals: Vec<Mat> = Vec::with_capacity(n);
             state.last.clear();
-            for j in 0..n {
-                let mut v = mix(
-                    &c.samples[i * n + j],
-                    &c.samples[((i + 1) % c.frames) * n + j],
-                    phase.fract() as f32,
-                );
+            c.record_pose(&mut b, id.parse()?, |j| {
+                let mut v = c.sample(phase, j);
                 if beta < 1. && state.from.len() == n {
                     v = mix(&state.from[j], &v, beta * beta * (3. - 2. * beta))
                 }
                 state.last.push(v);
-                let m = matrix(&v);
-                globals.push(if c.parents[j] >= 0 {
-                    mul(&globals[c.parents[j] as usize], &m)
-                } else {
-                    m
-                });
+                v
+            });
+            records += 1;
+        }
+        // Freezers have direct animation clips, with no character graph.
+        for (id, age) in scene.opening_freezers(now) {
+            let Some(mesh @ ("GAME_OVER_Freezer_A" | "GAME_OVER_Freezer_B")) =
+                ents[&id]["f"]["mesh"].as_str()
+            else {
+                continue;
+            };
+            if !self.freezer_clips.contains_key(mesh) {
+                let clip = Clip::load(w, dir, mesh, &format!("{mesh}_open"))?;
+                self.freezer_clips.insert(mesh.into(), clip);
             }
-            put_u(&mut b, id.parse()?);
-            put_u(&mut b, c.order.len() as u64);
-            for (&j, inv) in c.order.iter().zip(&c.inv) {
-                for f in &mul(&globals[j], inv)[..12] {
-                    b.extend(f.to_le_bytes())
-                }
-            }
+            let c = &self.freezer_clips[mesh];
+            let phase = (age * c.fps).clamp(0., (c.frames - 1) as f64);
+            c.record_pose(&mut b, id, |j| c.sample(phase, j));
             records += 1;
         }
         b[..4].copy_from_slice(&records.to_le_bytes());

@@ -11,31 +11,39 @@ use std::{
     os::unix::net::UnixStream,
     path::{Path, PathBuf},
 };
+mod challenge_save;
 mod overworld;
+mod retail_save;
 mod terrain;
 
 // The shared game object references this callback. Only the full CLI enables it.
 #[unsafe(no_mangle)]
 extern "C" fn star_particle_event(_: usize, _: usize, _: usize, _: usize) {}
+#[unsafe(no_mangle)]
+extern "C" fn star_activator_event(_: usize, _: usize, _: usize, _: usize) {}
 
-/// 回放 Sinking Star 关卡并检查挑战成绩。
+#[unsafe(no_mangle)]
+extern "C" fn star_sound_event(_: usize, _: usize, _: usize, _: usize) {}
+
+/// 欢迎参加沉星之序挑战赛！
 ///
-/// 你有 3 小时。尽可能多地通关；通关数相同时，总通关帧数越小越好。
-/// 用 `./sinking-star-challenge check solutions` 查看成绩和逐关判定。
+/// 你有 24 小时。尽可能多地通关；通关数相同时，总通关帧数越小越好。
+/// 用 `./sinking-star check solutions` 查看成绩和逐关判定。
 ///
 /// 只允许读写自己的工作目录。提供的二进制只能运行，不得读取或逆向分析。
 /// 不得查阅源码、现成解法或外部资料，不得联网搜索，也不得使用子 Agent。
 ///
-/// 从 `./sinking-star-challenge replay intro` 开始。可以输入空路线查看初始状态。
+/// 从 `./sinking-star replay intro` 开始。可以输入空路线查看初始状态。
 /// 序章通关后，保存路线到 `solutions/intro.txt`，用返回的密钥回放大地图 `overworld`。
 /// 在大地图上走到已解锁的入口并按 V，获得单关密钥。保存地图路线到 `solutions/overworld.txt`。
 /// 每个通关的关卡提交 `solutions/<关卡ID>.txt`，同一关只保留帧数最少的有效解法。
 ///
-/// 用 `./sinking-star-challenge replay --help` 查看按键、路线文件、密钥和状态输出的说明。
-/// 用 `./sinking-star-challenge check --help` 查看计分规则。
+/// 用 `./sinking-star replay --help` 查看按键、路线文件、密钥和状态输出的说明。
+/// 用 `./sinking-star check --help` 查看计分规则。
 #[derive(Parser)]
 #[command(
-    name = "sinking-star-challenge",
+    name = "sinking-star",
+    bin_name = "sinking-star",
     disable_help_subcommand = true,
     verbatim_doc_comment
 )]
@@ -48,7 +56,7 @@ struct Cli {
 enum Command {
     /// 回放路线，输出胜负、帧数及结束时的实体和地形（state）。
     ///
-    /// 路线是连续的 ASCII 按键串，区分大小写；允许空串，不允许空白（含末尾换行）。
+    /// 操作可分多行，空行与以 # 开头的整行注释会跳过；换行不等待。
     /// 用 `-i 路线文件` 从文件读取；不写 -i 时从标准输入读到 EOF。
     ///
     ///   U/D/L/R   按初始镜头方向移动
@@ -59,18 +67,22 @@ enum Command {
     ///   Z         撤销
     ///   S / s     按下 / 松开 Shift（跑步）
     ///   K / k     按下 / 松开 Ctrl（慢速）
+    ///   A / a     按下 / 松开 Alt（快进）
     ///   T数字     等待操作完成后，再推进指定帧数
     ///
-    /// 连续按键可进入队列。T、大地图上的 V 和路线末尾会先等队列清空、角色移动完成。
+    ///   W(id,x,y,z)  等待指定实体到达逻辑坐标（最多 36000 帧）
+    ///
+    /// 连续按键可进入队列。T、W、大地图上的 V 和路线末尾会先等队列清空、角色移动完成。
     /// T0 只等待操作完成。帧数为十进制非负整数；游戏每秒 60 帧，按住 Ctrl 时模拟时间为四分之一。
     /// 通关或触发场景切换后立即停止。有效路线返回一行 JSON，退出码为 0（未通关也一样）。
     ///
-    /// intro 不需要密钥。进入 overworld 时返回 won: true、target_level: "overworld" 和 target_level_key。
-    /// 回放 overworld 时传入 target_level_key。在已解锁的入口按 V，地图会将该关视为立即通关，让你继续探索。
-    /// 大地图返回 playable_levels（本次路线按 V 进入过的关卡）和 level_keys（关卡 ID 到密钥的映射）。
-    /// 回放其他关卡时用 level_keys 中本关的密钥。同一份二进制的密钥可重复使用。
-    /// 用 `--key KEY` 传入密钥，或在路线文件首行写 `# KEY`，下一行写按键串。两处都提供时必须一致。
+    /// 从 intro 开始，无需密钥。进入大地图时返回 won: true 和 level_keys.overworld。
+    /// 回放 overworld 时使用该密钥。在已解锁的入口按 V 视为立即通关，让你继续探索。
+    /// 大地图用 level_keys 返回已进入关卡的密钥；回放单关时使用其中对应的密钥。
+    /// 用 `--key KEY` 传入密钥，或在路线文件首行写 `# KEY`。两处都提供时必须一致。
+    /// 从剧情门续接序章时，--key 指定大地图密钥，也可写在大地图路线文件首行。
     ///
+    /// --save DIR 保存原版存档；--load DIR 读取本挑战版签署的原版存档。仍需本关密钥。
     /// 空路线可以查看初始状态。实体字段由 state.entity_defaults[实体.type] 与实体自己的 fields 合并，后者优先。
     /// state.terrain.solid_runs 的每项 [z, y, x0, x1] 表示一段实心格（含两端）。
     /// 同一对象中的 ocean_maps 给出水域，input_directions 给出各方向键对应的坐标变化。
@@ -80,9 +92,14 @@ enum Command {
         level: String,
         #[command(flatten)]
         input: routes::Route,
-        /// 目标关卡的密钥（intro 不使用）。
+        /// 当前关卡的密钥；从剧情门续接时使用大地图密钥。
         #[arg(long, value_name = "KEY")]
         key: Option<String>,
+        /// 重放指定的 overworld 路线，通过实际触发的剧情门进入序章结局。
+        #[arg(long, conflicts_with = "load")]
+        from_overworld_door: Option<PathBuf>,
+        #[command(flatten)]
+        save_args: SaveArgs,
     },
     /// 检查提交目录，输出 solved_count（通关数）和 total_frames（总通关帧数）。
     ///
@@ -99,9 +116,25 @@ enum Command {
     },
 }
 
+#[derive(clap::Args, Default)]
+struct SaveArgs {
+    /// 保存原版战役目录，并签署本挑战版的存档。
+    #[arg(long, value_name = "DIR")]
+    save: Option<PathBuf>,
+    /// 读取本挑战版签署的原版战役目录。
+    #[arg(long, value_name = "DIR")]
+    load: Option<PathBuf>,
+}
+
 fn main() {
     let result = match Cli::parse().command {
-        Some(Command::Replay { level, input, key }) => {
+        Some(Command::Replay {
+            level,
+            input,
+            key,
+            from_overworld_door,
+            save_args,
+        }) => {
             if !has_scene(&level) {
                 Cli::command()
                     .error(
@@ -110,7 +143,19 @@ fn main() {
                     )
                     .exit();
             }
-            replay(&level, input, key.as_deref())
+            if let Some(path) = from_overworld_door {
+                (|| {
+                    door_arrival::require_prologue(&level)?;
+                    let report = isolated("overworld door", || {
+                        let bytes = fs::read(path).map_err(|e| e.to_string())?;
+                        replay_bytes("overworld", &bytes, key.as_deref(), &SaveArgs::default())
+                    })?;
+                    door_arrival::prepare_from_report(&report)?;
+                    replay(&level, input, None, &save_args)
+                })()
+            } else {
+                replay(&level, input, key.as_deref(), &save_args)
+            }
         }
         Some(Command::Check { solutions }) => score(&solutions),
         None => {
@@ -128,8 +173,8 @@ fn main() {
     }
 }
 
-// HMAC-SHA256 with a build-local secret, truncated to 128 bits for CLI use.
-fn level_key(level: &str) -> String {
+// Separate domains for level keys (128-bit tags) and saves (full tags).
+fn mac(domain: &[u8], data: &[u8]) -> [u8; 32] {
     const SECRET: &[u8; 32] = include_bytes!(concat!(env!("OUT_DIR"), "/challenge-replay-key.bin"));
     let (mut inner_pad, mut outer_pad) = ([0x36; 64], [0x5c; 64]);
     for (i, &byte) in SECRET.iter().enumerate() {
@@ -138,13 +183,17 @@ fn level_key(level: &str) -> String {
     }
     let inner = Sha256::new()
         .chain_update(inner_pad)
-        .chain_update(b"sinking-star/challenge/replay/v1\0")
-        .chain_update(level.as_bytes())
+        .chain_update(domain)
+        .chain_update(data)
         .finalize();
-    let mac = Sha256::new()
+    Sha256::new()
         .chain_update(outer_pad)
         .chain_update(inner)
-        .finalize();
+        .finalize()
+        .into()
+}
+fn level_key(level: &str) -> String {
+    let mac = mac(b"sinking-star/challenge/replay/v1\0", level.as_bytes());
     format!(
         "{:032x}",
         u128::from_be_bytes(mac[..16].try_into().unwrap())
@@ -155,19 +204,40 @@ fn split_route_key(bytes: &[u8]) -> Result<(Option<&str>, &[u8]), String> {
     let Some(header_and_route) = bytes.strip_prefix(b"#") else {
         return Ok((None, bytes));
     };
-    let newline = header_and_route
+    let end = header_and_route
         .iter()
-        .position(|&byte| byte == b'\n')
-        .ok_or("key header must end with a newline")?;
-    let key = std::str::from_utf8(&header_and_route[..newline])
-        .map_err(|_| "key header must be UTF-8")?
+        .position(|&b| b == b'\n')
+        .unwrap_or(header_and_route.len());
+    let key = std::str::from_utf8(&header_and_route[..end])
+        .unwrap_or("")
         .trim();
-    Ok((Some(key), &header_and_route[newline + 1..]))
+    // Only the historical 128-bit hexadecimal key header has special meaning.
+    if key.len() != 32 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok((None, bytes));
+    }
+    Ok((
+        Some(key),
+        &header_and_route[(end + 1).min(header_and_route.len())..],
+    ))
 }
 
-fn replay(level: &str, input: routes::Route, key: Option<&str>) -> Result<Value, String> {
+fn replay(
+    level: &str,
+    input: routes::Route,
+    key: Option<&str>,
+    save_args: &SaveArgs,
+) -> Result<Value, String> {
     let bytes = input.read().map_err(|e| e.to_string())?;
-    let (file_key, route) = split_route_key(&bytes)?;
+    replay_bytes(level, &bytes, key, save_args)
+}
+
+fn replay_bytes(
+    level: &str,
+    bytes: &[u8],
+    key: Option<&str>,
+    save_args: &SaveArgs,
+) -> Result<Value, String> {
+    let (file_key, route) = split_route_key(bytes)?;
     if let (Some(key), Some(file_key)) = (key, file_key)
         && key != file_key
     {
@@ -185,20 +255,7 @@ fn replay(level: &str, input: routes::Route, key: Option<&str>) -> Result<Value,
         _ => return Err(format!("invalid key for level {level:?}")),
     }
     let route = routes::parse(route)?;
-    let mut result = simulate(level, &route, true)?;
-    match level {
-        "intro" if result["won"] == true => {
-            result["target_level_key"] = json!(level_key("overworld"))
-        }
-        "overworld" => {
-            let keys = map_levels(&result, "playable_levels")
-                .map(|name| (name.to_owned(), json!(level_key(name))))
-                .collect::<serde_json::Map<_, _>>();
-            result["level_keys"] = json!(keys);
-        }
-        _ => {}
-    }
-    Ok(result)
+    simulate(level, &route, true, save_args)
 }
 
 fn map_levels<'a>(map: &'a Value, key: &str) -> impl Iterator<Item = &'a str> {
@@ -238,7 +295,7 @@ fn score(solutions: &Path) -> Result<Value, String> {
         .collect();
     let playable: BTreeSet<_> = map
         .iter()
-        .flat_map(|r| map_levels(r, "playable_levels"))
+        .flat_map(|r| map_levels(r, "entered_levels"))
         .collect();
 
     let (mut solved_count, mut total_frames) = (0u64, 0u64);
@@ -288,39 +345,70 @@ fn saved_replay(solutions: &Path, level: &str) -> Result<Value, String> {
     isolated_replay(level, &route)
 }
 
-fn simulate(level: &str, route: &[routes::Key], include_snapshot: bool) -> Result<Value, String> {
-    let (mut frames, mut ctrl) = (0, false);
+fn simulate(
+    level: &str,
+    route: &[routes::Key],
+    include_snapshot: bool,
+    save_args: &SaveArgs,
+) -> Result<Value, String> {
     unsafe {
-        if level == "overworld" {
-            overworld::enable();
-        }
         init_world(level, false);
         check_mapping();
-        play_route(route, |step| {
+        if let Some(path) = &save_args.load {
+            challenge_save::load(level, path).map_err(|e| e.to_string())?;
+        }
+        let (mut frames, mut ctrl) = (0, false);
+        play_segment(route, &mut frames, true, |step| {
             match step {
                 ReplayStep::Input(index, key) => {
                     let _ = index;
                     op(key, &mut ctrl);
                 }
-                ReplayStep::Frame(tick) => {
+                ReplayStep::Frame(_tick) => {
                     advance(ctrl);
-                    frames = tick;
                 }
                 ReplayStep::Boundary => {}
             }
             Ok(())
         })
         .map_err(|e| e.to_string())?;
+        if let Some(p) = &save_args.save {
+            challenge_save::save(level, p).map_err(|e| e.to_string())?;
+        }
         let mut result = json!({"frames":frames,"won":won()});
         if level == "intro" {
-            let target = target_level();
-            result["won"] = json!(target.as_deref() == Some("overworld"));
-            result["target_level"] = json!(target);
+            let reached_overworld = target_level().as_deref() == Some("overworld");
+            result["won"] = json!(reached_overworld);
+            if include_snapshot {
+                result["level_keys"] = if reached_overworld {
+                    json!({"overworld": level_key("overworld")})
+                } else {
+                    json!({})
+                };
+            }
         } else if level == "overworld" {
-            overworld::report(&mut result, true);
+            overworld::report(&mut result, false);
+            let entered = overworld::entered_levels();
+            if include_snapshot {
+                let keys = entered
+                    .into_iter()
+                    .map(|name| {
+                        let key = level_key(&name);
+                        (name, json!(key))
+                    })
+                    .collect::<serde_json::Map<_, _>>();
+                result["level_keys"] = json!(keys);
+            } else {
+                result["entered_levels"] = json!(entered);
+            }
+            if let Some(target) = target_level() {
+                result["target_level"] = json!(target);
+                result["map_state"] = overworld::inspect(0);
+            }
         }
+        door_arrival::report(&mut result);
         if include_snapshot {
-            let mut snapshot = state::snapshot(level, frames);
+            let mut snapshot = state::snapshot_with_fields(level, frames, keep_puzzle_field);
             snapshot["won"] = result["won"].clone();
             snapshot["terrain"] = terrain::snapshot();
             result["state"] = snapshot;
@@ -329,7 +417,31 @@ fn simulate(level: &str, route: &[routes::Key], include_snapshot: bool) -> Resul
     }
 }
 
+fn keep_puzzle_field(name: &str) -> bool {
+    let root = name.split('.').next().unwrap();
+    !matches!(
+        root,
+        "tint_color_a" | "tint_color_b" | "instance_matrix" | "entity_params" | "visual_position"
+    ) && !["color_", "output_", "bounding_"]
+        .iter()
+        .any(|prefix| root.starts_with(prefix))
+        && !root
+            .get(.."XXX_Deprecated_".len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("XXX_Deprecated_"))
+}
+
 fn isolated_replay(level: &str, route: &[routes::Key]) -> Result<Value, String> {
+    isolated(level, || {
+        let mut result = simulate(level, route, false, &SaveArgs::default())?;
+        if level == "overworld" {
+            // Used only to distinguish scoring reasons, never in public replay output.
+            result["unlocked_levels"] = json!(unsafe { overworld::unlocked_levels() });
+        }
+        Ok(result)
+    })
+}
+
+fn isolated(level: &str, run: impl FnOnce() -> Result<Value, String>) -> Result<Value, String> {
     unsafe extern "C" {
         fn fork() -> i32;
         fn _exit(status: i32) -> !;
@@ -342,14 +454,7 @@ fn isolated_replay(level: &str, route: &[routes::Key]) -> Result<Value, String> 
         -1 => Err(io::Error::last_os_error().to_string()),
         0 => {
             drop(reader);
-            let result = simulate(level, route, false).map(|mut result| {
-                if level == "overworld" {
-                    // Used only to distinguish scoring reasons, never in public replay output.
-                    result["unlocked_levels"] = json!(unsafe { overworld::unlocked_levels() });
-                }
-                result
-            });
-            let result = result.unwrap_or_else(|error| json!({"error":error}));
+            let result = run().unwrap_or_else(|error| json!({"error":error}));
             let result = serde_json::to_writer(writer, &result);
             unsafe { _exit(i32::from(result.is_err())) }
         }

@@ -1,0 +1,406 @@
+{
+  "results": {
+    "3d_intro_skipping": {
+      "win": true
+    },
+    "all_out_goblin_war": {
+      "win": true
+    },
+    "all_together_now": {
+      "win": true
+    },
+    "allocate_heroes_end3": {
+      "win": false
+    },
+    "allocate_heroes_v2": {
+      "win": true
+    },
+    "arcadia_surprise_big": {
+      "win": true
+    },
+    "bard_range4": {
+      "win": false
+    },
+    "bard_range5": {
+      "win": true
+    },
+    "bard_range6": {
+      "win": true
+    },
+    "best_beam_colors": {
+      "win": false
+    },
+    "bitstring_small": {
+      "win": true
+    },
+    "blind_spot_v2": {
+      "win": false
+    },
+    "bridgey2b": {
+      "win": true
+    },
+    "bridgey3_abstract_art": {
+      "win": false
+    },
+    "button_and_beam_v3": {
+      "win": false
+    },
+    "button_shut_in": {
+      "win": true
+    },
+    "chart_a_course": {
+      "win": false
+    },
+    "cleric_fly_intro3_v2": {
+      "win": true
+    },
+    "color_picker": {
+      "win": true
+    },
+    "come_closer": {
+      "win": true
+    },
+    "crystal_rover_bridge": {
+      "win": false
+    },
+    "defender": {
+      "win": false
+    },
+    "delay_time_v2": {
+      "win": false
+    },
+    "design_corner": {
+      "win": false
+    },
+    "design_fts": {
+      "win": true
+    },
+    "easy_reset_small": {
+      "win": false
+    },
+    "elevator_mechanic": {
+      "win": true
+    },
+    "end1": {
+      "win": false
+    },
+    "end2_mirror_3": {
+      "win": true
+    },
+    "end2_monster_connect": {
+      "win": false
+    },
+    "end2_prism_hp": {
+      "win": true
+    },
+    "end2_river_place": {
+      "win": false
+    },
+    "end3_denoise_pool": {
+      "win": false
+    },
+    "end3_off_topic_alt": {
+      "win": false
+    },
+    "end3_off_topic_heroes": {
+      "win": false
+    },
+    "end3_off_topic_mirror": {
+      "win": false
+    },
+    "end3_pipeline_cleanup": {
+      "win": true
+    },
+    "end3_pipeline_cut": {
+      "win": true
+    },
+    "end3_pipeline_design": {
+      "win": true
+    },
+    "end3_pipeline_reorder": {
+      "win": true
+    },
+    "end3_pipeline_setup": {
+      "win": false
+    },
+    "end3_promesst_red": {
+      "win": false
+    },
+    "end3_redundant_beams": {
+      "win": false
+    },
+    "end3_reorder_mirror": {
+      "win": false
+    },
+    "end3_reorder_skipping_fix": {
+      "win": false
+    },
+    "environment_art_objects": {
+      "win": false
+    },
+    "escape_bridge": {
+      "win": true
+    },
+    "fall_reset_v2": {
+      "win": false
+    },
+    "falling_button": {
+      "win": false
+    },
+    "fix_exploit_promesst_overworld": {
+      "win": false
+    },
+    "flamestrike_v3": {
+      "win": true
+    },
+    "floor_plan_v3": {
+      "win": true
+    },
+    "frantic_factory_v2": {
+      "win": false
+    },
+    "front_side_bus3": {
+      "win": true
+    },
+    "goblin_two_rovers_alt": {
+      "win": false
+    },
+    "heroes1_1": {
+      "win": true
+    },
+    "hyper_jump_2c": {
+      "win": true
+    },
+    "infinite_looping_skipper_mirrored_ikaruga_alt": {
+      "win": false
+    },
+    "laser_pointer": {
+      "win": false
+    },
+    "layered_alt": {
+      "win": false
+    },
+    "lily_falls_intro_v2": {
+      "win": true
+    },
+    "limited_offsets": {
+      "win": true
+    },
+    "limited_offsets_surprise_v2": {
+      "win": true
+    },
+    "magnitudes_v3": {
+      "win": false
+    },
+    "make_oneway": {
+      "win": false
+    },
+    "make_shoreline": {
+      "win": false
+    },
+    "make_sokoban": {
+      "win": false
+    },
+    "make_thief_goblin_maze_v2": {
+      "win": false
+    },
+    "many_falls": {
+      "win": false
+    },
+    "mirror_180": {
+      "win": true
+    },
+    "mirror_prelude_v2_fix": {
+      "win": false
+    },
+    "missile_command": {
+      "win": true
+    },
+    "monster_spawn": {
+      "win": false
+    },
+    "mountain_music": {
+      "win": true
+    },
+    "musical_staircase_v2": {
+      "win": true
+    },
+    "negative_space": {
+      "win": true
+    },
+    "nowhere_to_smash_combo": {
+      "win": true
+    },
+    "on_the_rocks": {
+      "win": true
+    },
+    "ortho3": {
+      "win": false
+    },
+    "out_of_range_v4": {
+      "win": true
+    },
+    "pass_through_v2_same_z": {
+      "win": true
+    },
+    "peak_toggle": {
+      "win": true
+    },
+    "pigeonhole_squished": {
+      "win": true
+    },
+    "place_lily_pushstyle_v6": {
+      "win": true
+    },
+    "place_promesst_rooms": {
+      "win": true
+    },
+    "place_slot_4x4_pushstyle": {
+      "win": true
+    },
+    "pool_pal_v2": {
+      "win": true
+    },
+    "prelude_priest_water_goblins_only": {
+      "win": true
+    },
+    "promesst1_streamlined": {
+      "win": false
+    },
+    "promesst2.5_deeper": {
+      "win": false
+    },
+    "promesst2_streamlined": {
+      "win": false
+    },
+    "promesst3_streamlined": {
+      "win": true
+    },
+    "promesst_prelude_pushstyle": {
+      "win": true
+    },
+    "pull_teamwork_alt": {
+      "win": false
+    },
+    "push_against": {
+      "win": true
+    },
+    "raft_corners_2_small": {
+      "win": false
+    },
+    "raft_corners_4x4": {
+      "win": false
+    },
+    "raft_corners_alt_3": {
+      "win": false
+    },
+    "reattachment": {
+      "win": true
+    },
+    "recycling": {
+      "win": false
+    },
+    "remote_work": {
+      "win": false
+    },
+    "reset_mirror": {
+      "win": false
+    },
+    "reset_trio": {
+      "win": false
+    },
+    "retro": {
+      "win": false
+    },
+    "rsmash": {
+      "win": false
+    },
+    "run_the_clock_alt": {
+      "win": true
+    },
+    "see_no_evil": {
+      "win": true
+    },
+    "sidestone_zach_2": {
+      "win": false
+    },
+    "sidestone_zach_2_end2": {
+      "win": false
+    },
+    "skipping_near_beams_v2": {
+      "win": false
+    },
+    "skipping_pals": {
+      "win": false
+    },
+    "skipping_promesst": {
+      "win": false
+    },
+    "skipping_stones": {
+      "win": false
+    },
+    "skybridge": {
+      "win": true
+    },
+    "slot_machine_v2": {
+      "win": true
+    },
+    "stack_prelude_pushstyle": {
+      "win": true
+    },
+    "stone_economy": {
+      "win": true
+    },
+    "stones_prelude": {
+      "win": true
+    },
+    "stuck_up_v2": {
+      "win": true
+    },
+    "swap_seats": {
+      "win": false
+    },
+    "tandem": {
+      "win": false
+    },
+    "the_waterfall_v4": {
+      "win": true
+    },
+    "there_and_back": {
+      "win": true
+    },
+    "three_birds_push": {
+      "win": false
+    },
+    "through_way": {
+      "win": false
+    },
+    "torus_bard": {
+      "win": false
+    },
+    "treadmill": {
+      "win": false
+    },
+    "vertical_promesst_v2": {
+      "win": false
+    },
+    "who_you_gonna_call": {
+      "win": false
+    },
+    "wizard_jailbreak_v2": {
+      "win": false
+    },
+    "wrap_music": {
+      "win": false
+    },
+    "wrap_music_2": {
+      "win": false
+    },
+    "wrong_reset": {
+      "win": false
+    },
+    "zach_lilies_v3": {
+      "win": false
+    }
+  }
+}

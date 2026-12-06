@@ -1,0 +1,2362 @@
+{
+  "solutions": {
+    "a_wiz_out_of_water": {
+      "verified": true
+    },
+    "clone_maze": {
+      "verified": true
+    },
+    "detachment": {
+      "verified": true
+    },
+    "double_break": {
+      "verified": true
+    },
+    "end2_mirror1": {
+      "verified": true
+    },
+    "flame_wand": {
+      "verified": true
+    },
+    "heroes1_10_inv_v4_b": {
+      "verified": true
+    },
+    "heroes1_15": {
+      "verified": true
+    },
+    "heroes1_19_jail": {
+      "verified": true
+    },
+    "heroes1_4": {
+      "verified": true
+    },
+    "heroes1_7_v2": {
+      "verified": true
+    },
+    "heroes2_10": {
+      "verified": true
+    },
+    "heroes2_11_v2": {
+      "verified": true
+    },
+    "heroes2_14": {
+      "verified": true
+    },
+    "heroes2_17_intro": {
+      "verified": true
+    },
+    "heroes2_21b": {
+      "verified": true
+    },
+    "heroes2_3monster": {
+      "verified": true
+    },
+    "heroes2_6_v3": {
+      "verified": true
+    },
+    "mirror_10_b_v2": {
+      "verified": true
+    },
+    "mirror_13": {
+      "verified": true
+    },
+    "mirror_18": {
+      "verified": true
+    },
+    "mirror_21": {
+      "verified": true
+    },
+    "mirror_5": {
+      "verified": true
+    },
+    "mirror_sink": {
+      "verified": true
+    },
+    "my_first_stack": {
+      "verified": true
+    },
+    "pushing_orange": {
+      "verified": true
+    },
+    "regular_mirror_v4": {
+      "verified": true
+    },
+    "single_out": {
+      "verified": true
+    },
+    "swap_and_spin": {
+      "verified": true
+    },
+    "walk_it_over": {
+      "verified": true
+    },
+    "wizard_with_a_gun": {
+      "verified": true
+    },
+    "archways_4": {
+      "verified": true
+    },
+    "beam_rooms": {
+      "verified": true
+    },
+    "busy_beaver": {
+      "verified": true
+    },
+    "clone_adjust": {
+      "verified": true
+    },
+    "close_to_button": {
+      "verified": true
+    },
+    "detonator": {
+      "verified": true
+    },
+    "dunk_tank_alt": {
+      "verified": true
+    },
+    "endpoint_maze": {
+      "verified": true
+    },
+    "gated_twice_thief_v2": {
+      "verified": true
+    },
+    "heroes1_11_v2": {
+      "verified": true
+    },
+    "heroes1_16_v3": {
+      "verified": true
+    },
+    "heroes1_2_v2": {
+      "verified": true
+    },
+    "heroes1_4.5": {
+      "verified": true
+    },
+    "heroes1_7.5": {
+      "verified": true
+    },
+    "heroes2_10.5": {
+      "verified": true
+    },
+    "heroes2_11_v2_easier": {
+      "verified": true
+    },
+    "heroes2_15": {
+      "verified": true
+    },
+    "heroes2_18": {
+      "verified": true
+    },
+    "heroes2_22_v2": {
+      "verified": true
+    },
+    "heroes2_5_altE": {
+      "verified": true
+    },
+    "heroes2_9": {
+      "verified": true
+    },
+    "heroes3_10": {
+      "verified": true
+    },
+    "island_hopping": {
+      "verified": true
+    },
+    "mirror_10_d": {
+      "verified": true
+    },
+    "mirror_14": {
+      "verified": true
+    },
+    "mirror_19": {
+      "verified": true
+    },
+    "mirror_22_v2": {
+      "verified": true
+    },
+    "mirror_6_alt": {
+      "verified": true
+    },
+    "mirror_dweller": {
+      "verified": true
+    },
+    "mirror_stone_intro": {
+      "verified": true
+    },
+    "moving_a_mirror": {
+      "verified": true
+    },
+    "new_cleric_fly": {
+      "verified": true
+    },
+    "push_and_pull_zach": {
+      "verified": true
+    },
+    "quadrants": {
+      "verified": true
+    },
+    "target_practice_gem": {
+      "verified": true
+    },
+    "wizard_and_druid_alt_5": {
+      "verified": true
+    },
+    "arcadia_surprise_big2": {
+      "verified": true
+    },
+    "binary_maze": {
+      "verified": true
+    },
+    "clone_adjust_mirror": {
+      "verified": true
+    },
+    "crystal_bridges": {
+      "verified": true
+    },
+    "dipping_your_toes_in": {
+      "verified": true
+    },
+    "easy_situation_v2": {
+      "verified": true
+    },
+    "environment_art_background": {
+      "verified": true
+    },
+    "heroes1_12_v2_alt": {
+      "verified": true
+    },
+    "heroes1_17": {
+      "verified": true
+    },
+    "heroes1_21_v3": {
+      "verified": true
+    },
+    "heroes1_5_v2": {
+      "verified": true
+    },
+    "heroes1_8_v2": {
+      "verified": true
+    },
+    "heroes2_10a": {
+      "verified": true
+    },
+    "heroes2_12_v2": {
+      "verified": true
+    },
+    "heroes2_16v4": {
+      "verified": true
+    },
+    "heroes2_2": {
+      "verified": true
+    },
+    "heroes2_2b": {
+      "verified": true
+    },
+    "heroes2_5_no_crystal": {
+      "verified": true
+    },
+    "heroes2_reprise": {
+      "verified": true
+    },
+    "heroes3_11_v2": {
+      "verified": true
+    },
+    "heroes3_4": {
+      "verified": true
+    },
+    "jenga_easier": {
+      "verified": true
+    },
+    "little_faith_alt": {
+      "verified": true
+    },
+    "mirror_1": {
+      "verified": true
+    },
+    "mirror_11": {
+      "verified": true
+    },
+    "mirror_15": {
+      "verified": true
+    },
+    "mirror_2": {
+      "verified": true
+    },
+    "mirror_3": {
+      "verified": true
+    },
+    "mirror_7": {
+      "verified": true
+    },
+    "mirror_factory_v2": {
+      "verified": true
+    },
+    "moving_three_mirrors": {
+      "verified": true
+    },
+    "pull_line": {
+      "verified": true
+    },
+    "purple_haze": {
+      "verified": true
+    },
+    "pushing_crystal_near_orange_v2": {
+      "verified": true
+    },
+    "quadrants_follow_up": {
+      "verified": true
+    },
+    "side_slide_intro_v2": {
+      "verified": true
+    },
+    "tippy_towers_1": {
+      "verified": true
+    },
+    "worlds_collide_heroes_and_mirrors_v3": {
+      "verified": true
+    },
+    "arcadiav2_big": {
+      "verified": true
+    },
+    "bard_stack_intro": {
+      "verified": true
+    },
+    "clone_adjust_two_rocks": {
+      "verified": true
+    },
+    "crystals_not_stones": {
+      "verified": true
+    },
+    "dont_push_the_button": {
+      "verified": true
+    },
+    "drowner": {
+      "verified": true
+    },
+    "elope": {
+      "verified": true
+    },
+    "heroes1_13_v2": {
+      "verified": true
+    },
+    "heroes1_18": {
+      "verified": true
+    },
+    "heroes1_3": {
+      "verified": true
+    },
+    "heroes1_6": {
+      "verified": true
+    },
+    "heroes1_9": {
+      "verified": true
+    },
+    "heroes2_10a_intro": {
+      "verified": true
+    },
+    "heroes2_13": {
+      "verified": true
+    },
+    "heroes2_17": {
+      "verified": true
+    },
+    "heroes2_20": {
+      "verified": true
+    },
+    "heroes2_3_v2": {
+      "verified": true
+    },
+    "heroes2_5.5v5": {
+      "verified": true
+    },
+    "heroes2_thief_goblin": {
+      "verified": true
+    },
+    "heroes3_5": {
+      "verified": true
+    },
+    "holes": {
+      "verified": true
+    },
+    "jenga_shortstack_v2": {
+      "verified": true
+    },
+    "mirror_10_alt2": {
+      "verified": true
+    },
+    "mirror_12": {
+      "verified": true
+    },
+    "mirror_17": {
+      "verified": true
+    },
+    "mirror_20": {
+      "verified": true
+    },
+    "mirror_4": {
+      "verified": true
+    },
+    "mirror_8_v5": {
+      "verified": true
+    },
+    "mirror_pals": {
+      "verified": true
+    },
+    "mosh_pit_small": {
+      "verified": true
+    },
+    "mundane_mirror": {
+      "verified": true
+    },
+    "one_vs_three": {
+      "verified": true
+    },
+    "purple_wizard_maze": {
+      "verified": true
+    },
+    "red_handed": {
+      "verified": true
+    },
+    "simple_trap": {
+      "verified": true
+    },
+    "surrounded": {
+      "verified": true
+    },
+    "thief_wand": {
+      "verified": true
+    },
+    "wizard_mirror_intro": {
+      "verified": true
+    },
+    "druid_and_dragon": {
+      "verified": true
+    },
+    "heroes3_15_v4": {
+      "verified": true
+    },
+    "one_fire_v2": {
+      "verified": true
+    },
+    "stone_rescue_v3": {
+      "verified": true
+    },
+    "3d_intro_heroes": {
+      "verified": true
+    },
+    "3d_intro_mirrors": {
+      "verified": true
+    },
+    "3d_intro_vanilla": {
+      "verified": true
+    },
+    "3wc_into_forest_v7": {
+      "verified": true
+    },
+    "3wcn_purple_goblin": {
+      "verified": true
+    },
+    "3wcn_shm_dragon_lily": {
+      "verified": true
+    },
+    "4wcn_all_fast": {
+      "verified": true
+    },
+    "across_the_fence_vtrader_m_p": {
+      "verified": true
+    },
+    "adjust_explorer_v4": {
+      "verified": true
+    },
+    "aggro_maze": {
+      "verified": true
+    },
+    "aggro_which0": {
+      "verified": true
+    },
+    "air_skating_v6": {
+      "verified": true
+    },
+    "already_dropped_v2": {
+      "verified": true
+    },
+    "annoying_orange_v3": {
+      "verified": true
+    },
+    "archways_2_v2": {
+      "verified": true
+    },
+    "army_v5": {
+      "verified": true
+    },
+    "assassins_creed": {
+      "verified": true
+    },
+    "automatic_door_v5": {
+      "verified": true
+    },
+    "base_jump": {
+      "verified": true
+    },
+    "battle_royale_v2": {
+      "verified": true
+    },
+    "be_aggro_alt_2": {
+      "verified": true
+    },
+    "beam_jail_v3": {
+      "verified": true
+    },
+    "beam_me_up_v3": {
+      "verified": true
+    },
+    "beam_shatter": {
+      "verified": true
+    },
+    "beam_sisters": {
+      "verified": true
+    },
+    "blocking_issue": {
+      "verified": true
+    },
+    "boat_priest_v3": {
+      "verified": true
+    },
+    "boot_cycle_warrior": {
+      "verified": true
+    },
+    "both_ways": {
+      "verified": true
+    },
+    "bothersome_mirror": {
+      "verified": true
+    },
+    "bottleneck": {
+      "verified": true
+    },
+    "bottom_adjust": {
+      "verified": true
+    },
+    "bottom_bridge_tall": {
+      "verified": true
+    },
+    "bottom_bridge_v2": {
+      "verified": true
+    },
+    "boxes_vs_crystals": {
+      "verified": true
+    },
+    "break_through_focused": {
+      "verified": true
+    },
+    "breaking_bread": {
+      "verified": true
+    },
+    "breath_skip": {
+      "verified": true
+    },
+    "bridgey": {
+      "verified": true
+    },
+    "buff_explorer": {
+      "verified": true
+    },
+    "button_clone_journey": {
+      "verified": true
+    },
+    "button_playground": {
+      "verified": true
+    },
+    "bypass_gates": {
+      "verified": true
+    },
+    "cancel_out": {
+      "verified": true
+    },
+    "carry_lily": {
+      "verified": true
+    },
+    "carry_simplified": {
+      "verified": true
+    },
+    "catch_and_drop": {
+      "verified": true
+    },
+    "catching_fire_v2": {
+      "verified": true
+    },
+    "catching_up_v2": {
+      "verified": true
+    },
+    "chain_gang": {
+      "verified": true
+    },
+    "chain_gang3": {
+      "verified": true
+    },
+    "chasm_3": {
+      "verified": true
+    },
+    "cleric_isles": {
+      "verified": true
+    },
+    "cliff_duo": {
+      "verified": true
+    },
+    "cliff_hopping": {
+      "verified": true
+    },
+    "clone_goblin": {
+      "verified": true
+    },
+    "close_circuit": {
+      "verified": true
+    },
+    "compactor_v2": {
+      "verified": true
+    },
+    "connect_the_dots_v5": {
+      "verified": true
+    },
+    "corner_loop": {
+      "verified": true
+    },
+    "corner_trick_easier": {
+      "verified": true
+    },
+    "crystal_island": {
+      "verified": true
+    },
+    "cyan_counter_med3": {
+      "verified": true
+    },
+    "ditching_cargo": {
+      "verified": true
+    },
+    "do_not_want": {
+      "verified": true
+    },
+    "doorstop": {
+      "verified": true
+    },
+    "doorstop_reprise_easier": {
+      "verified": true
+    },
+    "double_sideways": {
+      "verified": true
+    },
+    "double_team": {
+      "verified": true
+    },
+    "double_trouble": {
+      "verified": true
+    },
+    "double_up": {
+      "verified": true
+    },
+    "dragon_bridge": {
+      "verified": true
+    },
+    "dragon_garden": {
+      "verified": true
+    },
+    "dragon_on_the_wall": {
+      "verified": true
+    },
+    "dragons_layer": {
+      "verified": true
+    },
+    "dragonsweeper": {
+      "verified": true
+    },
+    "drawbridge": {
+      "verified": true
+    },
+    "drop_operation_v3": {
+      "verified": true
+    },
+    "drop_tool": {
+      "verified": true
+    },
+    "druid_3d_beam": {
+      "verified": true
+    },
+    "druid_metamirror": {
+      "verified": true
+    },
+    "druid_vertical_mirror": {
+      "verified": true
+    },
+    "druids_stone_0_v2": {
+      "verified": true
+    },
+    "dual_screen": {
+      "verified": true
+    },
+    "en_root_alt": {
+      "verified": true
+    },
+    "endpoint_gates": {
+      "verified": true
+    },
+    "endpoint_holder3": {
+      "verified": true
+    },
+    "endpoint_holder4": {
+      "verified": true
+    },
+    "endpoint_object": {
+      "verified": true
+    },
+    "endpoint_team": {
+      "verified": true
+    },
+    "endpoint_wrap_druid_alt": {
+      "verified": true
+    },
+    "endpoint1_skipping": {
+      "verified": true
+    },
+    "erosion_alt": {
+      "verified": true
+    },
+    "falling_blocker_v3": {
+      "verified": true
+    },
+    "falloff_intro": {
+      "verified": true
+    },
+    "far_cl_no_walls_pit": {
+      "verified": true
+    },
+    "faster_than_stone": {
+      "verified": true
+    },
+    "fire_and_flip": {
+      "verified": true
+    },
+    "fire_from_above_2": {
+      "verified": true
+    },
+    "fire_stairs_v2": {
+      "verified": true
+    },
+    "first_flight": {
+      "verified": true
+    },
+    "flamethrower": {
+      "verified": true
+    },
+    "flip_flop_v2": {
+      "verified": true
+    },
+    "floating_gardens": {
+      "verified": true
+    },
+    "floating_orange_purple": {
+      "verified": true
+    },
+    "fly_and_flip": {
+      "verified": true
+    },
+    "four_horsemen": {
+      "verified": true
+    },
+    "frame_advance_v5": {
+      "verified": true
+    },
+    "friendly_nudges": {
+      "verified": true
+    },
+    "from_the_depths": {
+      "verified": true
+    },
+    "fun_house": {
+      "verified": true
+    },
+    "fuse": {
+      "verified": true
+    },
+    "gate_shatter": {
+      "verified": true
+    },
+    "gated_twice_v2": {
+      "verified": true
+    },
+    "gatekeeping_v3": {
+      "verified": true
+    },
+    "gem_beam_placement": {
+      "verified": true
+    },
+    "gem_clg_v4": {
+      "verified": true
+    },
+    "gem_transport": {
+      "verified": true
+    },
+    "gem_transport_2": {
+      "verified": true
+    },
+    "gem_trap": {
+      "verified": true
+    },
+    "gem_trap2": {
+      "verified": true
+    },
+    "get_through_alt": {
+      "verified": true
+    },
+    "get_through_depths": {
+      "verified": true
+    },
+    "glass_beach": {
+      "verified": true
+    },
+    "goblin_hat_v2": {
+      "verified": true
+    },
+    "goblin_parity": {
+      "verified": true
+    },
+    "goblin_parity_3d": {
+      "verified": true
+    },
+    "going_up_v4": {
+      "verified": true
+    },
+    "green_goblins": {
+      "verified": true
+    },
+    "green_hat": {
+      "verified": true
+    },
+    "green_revolution": {
+      "verified": true
+    },
+    "green_torq_mirror_vs4": {
+      "verified": true
+    },
+    "greenhouse": {
+      "verified": true
+    },
+    "grid_hopping0": {
+      "verified": true
+    },
+    "half_journey_vh": {
+      "verified": true
+    },
+    "half_tutorial": {
+      "verified": true
+    },
+    "hanoi_3": {
+      "verified": true
+    },
+    "hat_maker": {
+      "verified": true
+    },
+    "heroes3_13_v2": {
+      "verified": true
+    },
+    "heroes3_16_v4_alt": {
+      "verified": true
+    },
+    "heroes3_21_condensed": {
+      "verified": true
+    },
+    "heroes3_6_v3": {
+      "verified": true
+    },
+    "heroes3_8_thief": {
+      "verified": true
+    },
+    "heroes3_8_v3_alt3": {
+      "verified": true
+    },
+    "heroes3_druid_a": {
+      "verified": true
+    },
+    "heroes3_druid_b_v2": {
+      "verified": true
+    },
+    "high_horse": {
+      "verified": true
+    },
+    "highway": {
+      "verified": true
+    },
+    "hustle_v2": {
+      "verified": true
+    },
+    "hyper_jump": {
+      "verified": true
+    },
+    "implausible_bridge": {
+      "verified": true
+    },
+    "in_a_flash_alt_back": {
+      "verified": true
+    },
+    "indirect_skip": {
+      "verified": true
+    },
+    "indirect_skip_2": {
+      "verified": true
+    },
+    "infinite_crystal_hack_v5": {
+      "verified": true
+    },
+    "into_the_water_3": {
+      "verified": true
+    },
+    "invisible_hand": {
+      "verified": true
+    },
+    "iodine_clock_v2": {
+      "verified": true
+    },
+    "island_friends": {
+      "verified": true
+    },
+    "jenga_assorted": {
+      "verified": true
+    },
+    "juggle": {
+      "verified": true
+    },
+    "jump_the_fence_v2": {
+      "verified": true
+    },
+    "killer_wizard": {
+      "verified": true
+    },
+    "landmines_v3": {
+      "verified": true
+    },
+    "laser_stop_surprise": {
+      "verified": true
+    },
+    "lazy_susan_v2": {
+      "verified": true
+    },
+    "learning_double": {
+      "verified": true
+    },
+    "lemonade": {
+      "verified": true
+    },
+    "lemonade_tng_stages_towers_no_float": {
+      "verified": true
+    },
+    "lily_pull_intro": {
+      "verified": true
+    },
+    "lily_switch_p": {
+      "verified": true
+    },
+    "lily_two_cyan": {
+      "verified": true
+    },
+    "lilyruga_simpler": {
+      "verified": true
+    },
+    "loading_docks_v2": {
+      "verified": true
+    },
+    "lock_picky": {
+      "verified": true
+    },
+    "magic_shield": {
+      "verified": true
+    },
+    "magic_square": {
+      "verified": true
+    },
+    "magic_tower": {
+      "verified": true
+    },
+    "magicians_assistant_v2": {
+      "verified": true
+    },
+    "make_it_happen_v6": {
+      "verified": true
+    },
+    "meta_orange_purple": {
+      "verified": true
+    },
+    "meta_orange_purple_2": {
+      "verified": true
+    },
+    "metamirror_block_v2": {
+      "verified": true
+    },
+    "metamirror_c_alt": {
+      "verified": true
+    },
+    "metamirror_different_dir_2_alt": {
+      "verified": true
+    },
+    "metamirror_different_dir_3_alt": {
+      "verified": true
+    },
+    "metamirror_different_dir_alt": {
+      "verified": true
+    },
+    "metamirror_same_dir_2_alt_2": {
+      "verified": true
+    },
+    "metamirror_same_dir_3_alt_2": {
+      "verified": true
+    },
+    "metamirror_same_dir_5_alt": {
+      "verified": true
+    },
+    "metamirror_same_dir_v2": {
+      "verified": true
+    },
+    "middle_smash": {
+      "verified": true
+    },
+    "mini_green_maze": {
+      "verified": true
+    },
+    "mirror_carry_duo": {
+      "verified": true
+    },
+    "mirror_clocks": {
+      "verified": true
+    },
+    "mirror_hallway_v2": {
+      "verified": true
+    },
+    "mirror_non_turner_v3": {
+      "verified": true
+    },
+    "mirror_the_unmirrorable_mirror": {
+      "verified": true
+    },
+    "mission_impossible": {
+      "verified": true
+    },
+    "mobile_cover_2": {
+      "verified": true
+    },
+    "monkey_in_the_midpoint": {
+      "verified": true
+    },
+    "monster_drop": {
+      "verified": true
+    },
+    "monster_gate_in_water": {
+      "verified": true
+    },
+    "monster_promesst_v3": {
+      "verified": true
+    },
+    "monster_stack": {
+      "verified": true
+    },
+    "movable_button": {
+      "verified": true
+    },
+    "movable_buttons": {
+      "verified": true
+    },
+    "moving_bridge": {
+      "verified": true
+    },
+    "moving_through_mirrors_v3": {
+      "verified": true
+    },
+    "multipush_for_me2": {
+      "verified": true
+    },
+    "narrow_passage": {
+      "verified": true
+    },
+    "no_charm": {
+      "verified": true
+    },
+    "no_murder_weapon_0": {
+      "verified": true
+    },
+    "no_murder_weapon_wizard": {
+      "verified": true
+    },
+    "omnimirror_v2": {
+      "verified": true
+    },
+    "on_command": {
+      "verified": true
+    },
+    "one_bird_two_stones": {
+      "verified": true
+    },
+    "oneway_beam": {
+      "verified": true
+    },
+    "oneway_dragon_toast": {
+      "verified": true
+    },
+    "open_monster": {
+      "verified": true
+    },
+    "orange_beam_deal": {
+      "verified": true
+    },
+    "orange_clm_s": {
+      "verified": true
+    },
+    "orange_cross": {
+      "verified": true
+    },
+    "orange_doubleback": {
+      "verified": true
+    },
+    "orange_doubledoubleback": {
+      "verified": true
+    },
+    "orange_floaty_reflect_v3": {
+      "verified": true
+    },
+    "orange_gem_instant": {
+      "verified": true
+    },
+    "orange_predicament": {
+      "verified": true
+    },
+    "orange_skip_place_v3": {
+      "verified": true
+    },
+    "orange_water_button_vdouble_v2": {
+      "verified": true
+    },
+    "orange_wizard_intro": {
+      "verified": true
+    },
+    "overwrite": {
+      "verified": true
+    },
+    "partial_pull": {
+      "verified": true
+    },
+    "personal_assistant_v3": {
+      "verified": true
+    },
+    "pillars": {
+      "verified": true
+    },
+    "pink_platforms": {
+      "verified": true
+    },
+    "plus_signs_v3": {
+      "verified": true
+    },
+    "pole_vault": {
+      "verified": true
+    },
+    "portable_stairs": {
+      "verified": true
+    },
+    "priest_3d_goblin_pass": {
+      "verified": true
+    },
+    "priest_3d_intro_dragon_v4": {
+      "verified": true
+    },
+    "priest_bottom_v2": {
+      "verified": true
+    },
+    "priest_button_3d_revised": {
+      "verified": true
+    },
+    "priest_descent_simpler": {
+      "verified": true
+    },
+    "priest_traverse_e_fence": {
+      "verified": true
+    },
+    "priest_two_warriors_v3": {
+      "verified": true
+    },
+    "priest_warrior_descent": {
+      "verified": true
+    },
+    "priest_water_back_place_v3": {
+      "verified": true
+    },
+    "prisoners_dilemma_alt": {
+      "verified": true
+    },
+    "protrusions": {
+      "verified": true
+    },
+    "pugo": {
+      "verified": true
+    },
+    "pull_together": {
+      "verified": true
+    },
+    "pulling_near_orange_v2": {
+      "verified": true
+    },
+    "pulling_pedestals": {
+      "verified": true
+    },
+    "purple_beam_intro_v2_alt": {
+      "verified": true
+    },
+    "purple_clm_v4": {
+      "verified": true
+    },
+    "purple_corner_gem": {
+      "verified": true
+    },
+    "purple_heart": {
+      "verified": true
+    },
+    "purple_perpendicular": {
+      "verified": true
+    },
+    "purple_push_pal": {
+      "verified": true
+    },
+    "purple_wall_around_easier_vp": {
+      "verified": true
+    },
+    "push_down_a_lot_small": {
+      "verified": true
+    },
+    "push_down_chain": {
+      "verified": true
+    },
+    "push_down_v2": {
+      "verified": true
+    },
+    "pushback": {
+      "verified": true
+    },
+    "pushing_near_orange": {
+      "verified": true
+    },
+    "put_down_roots_v3": {
+      "verified": true
+    },
+    "quad_torch": {
+      "verified": true
+    },
+    "quadruple_skip": {
+      "verified": true
+    },
+    "quick_redirect_v5": {
+      "verified": true
+    },
+    "red_cross": {
+      "verified": true
+    },
+    "red_rooms_v5": {
+      "verified": true
+    },
+    "reflect_momentum": {
+      "verified": true
+    },
+    "rotator": {
+      "verified": true
+    },
+    "rubble_chain": {
+      "verified": true
+    },
+    "safe_returns": {
+      "verified": true
+    },
+    "safety_gloves": {
+      "verified": true
+    },
+    "save_for_later": {
+      "verified": true
+    },
+    "security_checkpoints_v2": {
+      "verified": true
+    },
+    "see_through": {
+      "verified": true
+    },
+    "self_teleporting": {
+      "verified": true
+    },
+    "sender_simplified_v2": {
+      "verified": true
+    },
+    "short_ride_option_b": {
+      "verified": true
+    },
+    "shower": {
+      "verified": true
+    },
+    "shunt2_alt": {
+      "verified": true
+    },
+    "side_kick": {
+      "verified": true
+    },
+    "side_sub_v2": {
+      "verified": true
+    },
+    "sidestone_zach_1": {
+      "verified": true
+    },
+    "sidestone_zach_3": {
+      "verified": true
+    },
+    "sidetrack": {
+      "verified": true
+    },
+    "simultaneous_x": {
+      "verified": true
+    },
+    "simultaneous_x_surprise": {
+      "verified": true
+    },
+    "sister_staircase_harder": {
+      "verified": true
+    },
+    "skip_or_sink_r": {
+      "verified": true
+    },
+    "skip_orange_wall_v3": {
+      "verified": true
+    },
+    "skip_stack_1": {
+      "verified": true
+    },
+    "skip_stack_2": {
+      "verified": true
+    },
+    "skip_stack_3": {
+      "verified": true
+    },
+    "skipping_with_dragon": {
+      "verified": true
+    },
+    "sky_double_intro0": {
+      "verified": true
+    },
+    "sky_double_intro1": {
+      "verified": true
+    },
+    "sky_druid_kill": {
+      "verified": true
+    },
+    "sky_druid_kill_tall_2_goblins": {
+      "verified": true
+    },
+    "sky_druid_maze": {
+      "verified": true
+    },
+    "sky_druid_one": {
+      "verified": true
+    },
+    "slide_rows": {
+      "verified": true
+    },
+    "smash_grid_4": {
+      "verified": true
+    },
+    "smash_grid_kill": {
+      "verified": true
+    },
+    "smash_or_dash_vs2": {
+      "verified": true
+    },
+    "sombreros": {
+      "verified": true
+    },
+    "sp_crystal_tuto": {
+      "verified": true
+    },
+    "special_move": {
+      "verified": true
+    },
+    "spin_doctors_v3": {
+      "verified": true
+    },
+    "spin_heroes": {
+      "verified": true
+    },
+    "spray_and_pray": {
+      "verified": true
+    },
+    "square_dance": {
+      "verified": true
+    },
+    "stay_lit": {
+      "verified": true
+    },
+    "stone_stopper_intro": {
+      "verified": true
+    },
+    "stone_stopper5": {
+      "verified": true
+    },
+    "stones_not_crystals": {
+      "verified": true
+    },
+    "stonewalled": {
+      "verified": true
+    },
+    "stopper_topper_v2": {
+      "verified": true
+    },
+    "strong_monsters_v2": {
+      "verified": true
+    },
+    "sunk_cost_2_v3": {
+      "verified": true
+    },
+    "suspend_block_v2": {
+      "verified": true
+    },
+    "suspend_directions_v2": {
+      "verified": true
+    },
+    "suspend_heterogeneous": {
+      "verified": true
+    },
+    "suspend_intro": {
+      "verified": true
+    },
+    "suspend_swapper_hard": {
+      "verified": true
+    },
+    "tall_stack": {
+      "verified": true
+    },
+    "team_building_exercise": {
+      "verified": true
+    },
+    "tempered_glass_red": {
+      "verified": true
+    },
+    "thats_my_ride": {
+      "verified": true
+    },
+    "the_long_way": {
+      "verified": true
+    },
+    "the_sky_is_falling_v2": {
+      "verified": true
+    },
+    "the_spiral": {
+      "verified": true
+    },
+    "the_swappers": {
+      "verified": true
+    },
+    "thief_dragger_v2": {
+      "verified": true
+    },
+    "thief_stack": {
+      "verified": true
+    },
+    "thief_through": {
+      "verified": true
+    },
+    "thin_ice_rooms": {
+      "verified": true
+    },
+    "through_intro": {
+      "verified": true
+    },
+    "through_maze_v2": {
+      "verified": true
+    },
+    "through_push": {
+      "verified": true
+    },
+    "through_sokoban": {
+      "verified": true
+    },
+    "through_the_table_e": {
+      "verified": true
+    },
+    "through_the_table_f": {
+      "verified": true
+    },
+    "to_kill_a_goblin": {
+      "verified": true
+    },
+    "toggler00": {
+      "verified": true
+    },
+    "top_green_purple_v3": {
+      "verified": true
+    },
+    "torc_blocked": {
+      "verified": true
+    },
+    "torc_blocked_easier": {
+      "verified": true
+    },
+    "torus_goblins": {
+      "verified": true
+    },
+    "torus_mirrors": {
+      "verified": true
+    },
+    "trader_descend": {
+      "verified": true
+    },
+    "trick_kills": {
+      "verified": true
+    },
+    "tricky_endpoint": {
+      "verified": true
+    },
+    "tricky_swappers_v3": {
+      "verified": true
+    },
+    "triple_gate": {
+      "verified": true
+    },
+    "triple_skip": {
+      "verified": true
+    },
+    "tug_boat": {
+      "verified": true
+    },
+    "turn_control_v2": {
+      "verified": true
+    },
+    "two_dragon_rooms": {
+      "verified": true
+    },
+    "two_for_one": {
+      "verified": true
+    },
+    "two_metamirrors": {
+      "verified": true
+    },
+    "two_step": {
+      "verified": true
+    },
+    "two_through_alt_2": {
+      "verified": true
+    },
+    "under_pressure": {
+      "verified": true
+    },
+    "untrap": {
+      "verified": true
+    },
+    "vacuum": {
+      "verified": true
+    },
+    "vert_mirror_intro": {
+      "verified": true
+    },
+    "vertical_unclone_3": {
+      "verified": true
+    },
+    "victory_lap": {
+      "verified": true
+    },
+    "volcano_v3": {
+      "verified": true
+    },
+    "walk_the_plank": {
+      "verified": true
+    },
+    "wall_sneak": {
+      "verified": true
+    },
+    "weaklings_bard_v2": {
+      "verified": true
+    },
+    "wider_ocean": {
+      "verified": true
+    },
+    "wizard_and_druid_alt": {
+      "verified": true
+    },
+    "wizard_finesse_1": {
+      "verified": true
+    },
+    "wizard_finesse_2": {
+      "verified": true
+    },
+    "wizard_finesse_3": {
+      "verified": true
+    },
+    "wizard_finesse_4": {
+      "verified": true
+    },
+    "wolf_boat_carry": {
+      "verified": true
+    },
+    "worlds_collide_alt": {
+      "verified": true
+    },
+    "worlds_collide_heroes_and_promesst_v4": {
+      "verified": true
+    },
+    "worlds_collide_heroes_and_stones": {
+      "verified": true
+    },
+    "worlds_collide_ps": {
+      "verified": true
+    },
+    "wrapping_magic_mirror_2": {
+      "verified": true
+    },
+    "wrapping_mirror_alt": {
+      "verified": true
+    },
+    "wrapping_mirror_red_v4": {
+      "verified": true
+    },
+    "wrapping_mirror0": {
+      "verified": true
+    },
+    "wrapping_mirror0_relatively_prime": {
+      "verified": true
+    },
+    "zombie_graves_v3": {
+      "verified": true
+    },
+    "chain_reaction": {
+      "verified": true
+    },
+    "cyan_torc_maze_vs": {
+      "verified": true
+    },
+    "depositor_thief": {
+      "verified": true
+    },
+    "druid_multismash_v3": {
+      "verified": true
+    },
+    "endpoint_weapon": {
+      "verified": true
+    },
+    "far_river": {
+      "verified": true
+    },
+    "floorhands_v5": {
+      "verified": true
+    },
+    "hat_chain_vp": {
+      "verified": true
+    },
+    "hat_tricks_0_v3": {
+      "verified": true
+    },
+    "monster_mover": {
+      "verified": true
+    },
+    "red_yellow_alter_with_intro_v2": {
+      "verified": true
+    },
+    "river_dictionary_alt_up": {
+      "verified": true
+    },
+    "river_plinko_v2_actual": {
+      "verified": true
+    },
+    "river_rates_jagged": {
+      "verified": true
+    },
+    "yars_revenge_setup_v3": {
+      "verified": true
+    },
+    "3wcn_purple_mirror_skip": {
+      "verified": true
+    },
+    "3wcn_stonehenge": {
+      "verified": true
+    },
+    "4wc_dragon_cyan_s_v2": {
+      "verified": true
+    },
+    "accidentally_unlock_v2": {
+      "verified": true
+    },
+    "after_wings": {
+      "verified": true
+    },
+    "airmail": {
+      "verified": true
+    },
+    "another_stone_stopper": {
+      "verified": true
+    },
+    "baby_steps_line": {
+      "verified": true
+    },
+    "bad_aim_v2": {
+      "verified": true
+    },
+    "bard_metamirror": {
+      "verified": true
+    },
+    "bard_movable_island": {
+      "verified": true
+    },
+    "bard_movable_island2": {
+      "verified": true
+    },
+    "bard_must_stack4_fix": {
+      "verified": true
+    },
+    "bard_range3_with_intro": {
+      "verified": true
+    },
+    "bard_triangle": {
+      "verified": true
+    },
+    "before_wings": {
+      "verified": true
+    },
+    "bon_voyage": {
+      "verified": true
+    },
+    "break_send_lily_c": {
+      "verified": true
+    },
+    "bridgey2": {
+      "verified": true
+    },
+    "bug_spray": {
+      "verified": true
+    },
+    "catch_and_throw": {
+      "verified": true
+    },
+    "coax_a_lot": {
+      "verified": true
+    },
+    "depositor_bard": {
+      "verified": true
+    },
+    "diag_slide": {
+      "verified": true
+    },
+    "double_door": {
+      "verified": true
+    },
+    "double_sided_skip": {
+      "verified": true
+    },
+    "double_tempo": {
+      "verified": true
+    },
+    "dragon_compass": {
+      "verified": true
+    },
+    "dragon_drag": {
+      "verified": true
+    },
+    "drop_off": {
+      "verified": true
+    },
+    "druid_stone_p": {
+      "verified": true
+    },
+    "druids_stone_2_v4": {
+      "verified": true
+    },
+    "druids_stone_alt": {
+      "verified": true
+    },
+    "duality_2": {
+      "verified": true
+    },
+    "duality_condensed": {
+      "verified": true
+    },
+    "emergency_brake": {
+      "verified": true
+    },
+    "end2_clone_divergence": {
+      "verified": true
+    },
+    "end2_clone_divergence_2": {
+      "verified": true
+    },
+    "end2_heroes_1_2": {
+      "verified": true
+    },
+    "end2_heroes_1_5": {
+      "verified": true
+    },
+    "end2_mirror_4_islands_v2": {
+      "verified": true
+    },
+    "end3_heroes_1": {
+      "verified": true
+    },
+    "end3_mirror_1_v3": {
+      "verified": true
+    },
+    "end3_mirror_2_alt2": {
+      "verified": true
+    },
+    "end3_pipeline_aesthetics": {
+      "verified": true
+    },
+    "end3_skipping_1": {
+      "verified": true
+    },
+    "end3_skipping_red": {
+      "verified": true
+    },
+    "environment_art_grid": {
+      "verified": true
+    },
+    "fail_to_mirror_sequence_v2": {
+      "verified": true
+    },
+    "falling_down": {
+      "verified": true
+    },
+    "falloff_4": {
+      "verified": true
+    },
+    "far_wings": {
+      "verified": true
+    },
+    "fire_stairs_part_2": {
+      "verified": true
+    },
+    "first_diversions": {
+      "verified": true
+    },
+    "fix_exploit": {
+      "verified": true
+    },
+    "free_ride": {
+      "verified": true
+    },
+    "front_side_bus2": {
+      "verified": true
+    },
+    "frontier": {
+      "verified": true
+    },
+    "gem_slot_on_lily": {
+      "verified": true
+    },
+    "goblin_express": {
+      "verified": true
+    },
+    "gully_alt": {
+      "verified": true
+    },
+    "height_chooser_v0": {
+      "verified": true
+    },
+    "heroes3_1_v3": {
+      "verified": true
+    },
+    "heroes3_14_v3": {
+      "verified": true
+    },
+    "heroes3_2_v4": {
+      "verified": true
+    },
+    "heroes3_3_v2": {
+      "verified": true
+    },
+    "heroes3_7_v4": {
+      "verified": true
+    },
+    "heroes3_8_v4_alt": {
+      "verified": true
+    },
+    "high_endpoint_v2": {
+      "verified": true
+    },
+    "high_shelf_v2": {
+      "verified": true
+    },
+    "hot_swap": {
+      "verified": true
+    },
+    "hover_corner_3": {
+      "verified": true
+    },
+    "hover_corner_4": {
+      "verified": true
+    },
+    "how_to_train_your_dragon": {
+      "verified": true
+    },
+    "i_beam_v2": {
+      "verified": true
+    },
+    "ice_climbers": {
+      "verified": true
+    },
+    "immobilize": {
+      "verified": true
+    },
+    "implausible_bridge_2": {
+      "verified": true
+    },
+    "in_a_flash_alt": {
+      "verified": true
+    },
+    "in_the_way_alt_3": {
+      "verified": true
+    },
+    "indirect_skip_3": {
+      "verified": true
+    },
+    "infinite_looping_skipper_far": {
+      "verified": true
+    },
+    "infinite_looping_skipper0_alt": {
+      "verified": true
+    },
+    "its_a_tall_order": {
+      "verified": true
+    },
+    "jump_to_pillar_v3": {
+      "verified": true
+    },
+    "kick": {
+      "verified": true
+    },
+    "launch_and_collect": {
+      "verified": true
+    },
+    "learn_to_catch_v2": {
+      "verified": true
+    },
+    "lily_pull": {
+      "verified": true
+    },
+    "long_platform_v2": {
+      "verified": true
+    },
+    "matching_purple": {
+      "verified": true
+    },
+    "mega_merge_v5": {
+      "verified": true
+    },
+    "mirror_flip_donut": {
+      "verified": true
+    },
+    "mirror_motion": {
+      "verified": true
+    },
+    "mirror_promesst": {
+      "verified": true
+    },
+    "mirror_u": {
+      "verified": true
+    },
+    "multipurpose": {
+      "verified": true
+    },
+    "new_new_new_slam": {
+      "verified": true
+    },
+    "new_way_mirror_later": {
+      "verified": true
+    },
+    "ocean_blue": {
+      "verified": true
+    },
+    "one_of_each": {
+      "verified": true
+    },
+    "orange_mirror_walk_button": {
+      "verified": true
+    },
+    "orange_snake": {
+      "verified": true
+    },
+    "orange_water_button_vfour_alter": {
+      "verified": true
+    },
+    "orange_water_button_vslow": {
+      "verified": true
+    },
+    "pachinko": {
+      "verified": true
+    },
+    "pachinko_rescue_w": {
+      "verified": true
+    },
+    "place_to_stand": {
+      "verified": true
+    },
+    "priest_water_back_goblin": {
+      "verified": true
+    },
+    "pull_it_v4": {
+      "verified": true
+    },
+    "pull_skip_twins_v3": {
+      "verified": true
+    },
+    "reel_it_in": {
+      "verified": true
+    },
+    "removal_v2": {
+      "verified": true
+    },
+    "repel": {
+      "verified": true
+    },
+    "reroute_3": {
+      "verified": true
+    },
+    "retro_hooks": {
+      "verified": true
+    },
+    "retvrn0": {
+      "verified": true
+    },
+    "ricochet_v2": {
+      "verified": true
+    },
+    "ride_together": {
+      "verified": true
+    },
+    "river_exploit_v2": {
+      "verified": true
+    },
+    "river_maze_clear_tenacious_race_v2": {
+      "verified": true
+    },
+    "river_push_v4": {
+      "verified": true
+    },
+    "river_rates_button": {
+      "verified": true
+    },
+    "river_rotate_beams_gr": {
+      "verified": true
+    },
+    "rotating_cavalry_spaced": {
+      "verified": true
+    },
+    "rowboat": {
+      "verified": true
+    },
+    "rowboat_wizard_v2": {
+      "verified": true
+    },
+    "sick_270_small": {
+      "verified": true
+    },
+    "sidestone_zach_4": {
+      "verified": true
+    },
+    "simplify_skipping": {
+      "verified": true
+    },
+    "simplify_wizard": {
+      "verified": true
+    },
+    "sink_together": {
+      "verified": true
+    },
+    "skip_orange_block_c": {
+      "verified": true
+    },
+    "skip_orange_maze_v3": {
+      "verified": true
+    },
+    "skip_purple_drop_alt": {
+      "verified": true
+    },
+    "skip_wand_v6": {
+      "verified": true
+    },
+    "skipping_cyan_precise_c_v3": {
+      "verified": true
+    },
+    "skipping_shores_v3": {
+      "verified": true
+    },
+    "skipping_wrapping_v3": {
+      "verified": true
+    },
+    "sky_druid_tree_ex": {
+      "verified": true
+    },
+    "snipperclips_0_square": {
+      "verified": true
+    },
+    "snipperclips_diagonal": {
+      "verified": true
+    },
+    "snipperclips_square": {
+      "verified": true
+    },
+    "sprint_skip0": {
+      "verified": true
+    },
+    "stasis_v2": {
+      "verified": true
+    },
+    "sticky": {
+      "verified": true
+    },
+    "stone_stopper3_v2": {
+      "verified": true
+    },
+    "stones_below_v3": {
+      "verified": true
+    },
+    "surfing_lesson_alt": {
+      "verified": true
+    },
+    "swapwiz_harder": {
+      "verified": true
+    },
+    "synchronized_swimmers": {
+      "verified": true
+    },
+    "tiger_lily_v2": {
+      "verified": true
+    },
+    "time_tutorial": {
+      "verified": true
+    },
+    "tippy_intro": {
+      "verified": true
+    },
+    "tippy_towers_4": {
+      "verified": true
+    },
+    "trick_shot": {
+      "verified": true
+    },
+    "trust_falls": {
+      "verified": true
+    },
+    "two_bounce_v2": {
+      "verified": true
+    },
+    "two_half_togglers": {
+      "verified": true
+    },
+    "unblock_block_alt": {
+      "verified": true
+    },
+    "use_and_remove": {
+      "verified": true
+    },
+    "useful_stone": {
+      "verified": true
+    },
+    "walk_into_fire": {
+      "verified": true
+    },
+    "water_bender_v3": {
+      "verified": true
+    },
+    "watergate": {
+      "verified": true
+    },
+    "wide_ocean": {
+      "verified": true
+    },
+    "wizard_with_a_capital_w": {
+      "verified": true
+    },
+    "wizard_with_a_capital_w_2_v2": {
+      "verified": true
+    },
+    "worlds_collide_mirrors_and_stones_v2": {
+      "verified": true
+    },
+    "zap_bridge": {
+      "verified": true
+    },
+    "zap_bridge_perp": {
+      "verified": true
+    },
+    "zig_zag": {
+      "verified": true
+    },
+    "3d_intro_promesst_v5": {
+      "verified": true
+    },
+    "blue_revolution_v2": {
+      "verified": true
+    },
+    "crystal_logistics": {
+      "verified": true
+    },
+    "crystal_rover_intro": {
+      "verified": true
+    },
+    "crystal_rover_rush": {
+      "verified": true
+    },
+    "cyan_bridge_v3": {
+      "verified": true
+    },
+    "cyan_overlap_intro_longer": {
+      "verified": true
+    },
+    "double_the_fun": {
+      "verified": true
+    },
+    "drop_sokoban": {
+      "verified": true
+    },
+    "elevator_cyan": {
+      "verified": true
+    },
+    "falloff_dragons": {
+      "verified": true
+    },
+    "falloff_kill_goblins_v6": {
+      "verified": true
+    },
+    "forbidden_room": {
+      "verified": true
+    },
+    "gem_pushers": {
+      "verified": true
+    },
+    "goblin_below_intro_same_z": {
+      "verified": true
+    },
+    "green_crystal_rover": {
+      "verified": true
+    },
+    "green_metamirror": {
+      "verified": true
+    },
+    "help_drop": {
+      "verified": true
+    },
+    "infinite_looping_skipper_alt": {
+      "verified": true
+    },
+    "juggalos": {
+      "verified": true
+    },
+    "magic_rover": {
+      "verified": true
+    },
+    "make_a_right": {
+      "verified": true
+    },
+    "make_a_right_simpler": {
+      "verified": true
+    },
+    "mega_clone_v2": {
+      "verified": true
+    },
+    "mirror_crystal_rover": {
+      "verified": true
+    },
+    "mirror_rover_orange_2": {
+      "verified": true
+    },
+    "numberlink_alt": {
+      "verified": true
+    },
+    "one_floor_down_v2": {
+      "verified": true
+    },
+    "ortho": {
+      "verified": true
+    },
+    "ortho2": {
+      "verified": true
+    },
+    "pat_on_the_back_v2": {
+      "verified": true
+    },
+    "perch_3_rovers": {
+      "verified": true
+    },
+    "pushy": {
+      "verified": true
+    },
+    "right_hand_man": {
+      "verified": true
+    },
+    "rover_advance_c_v2": {
+      "verified": true
+    },
+    "rover_impulse_v2": {
+      "verified": true
+    },
+    "rover_shift_p": {
+      "verified": true
+    },
+    "rover_water_purple_sequel_v3": {
+      "verified": true
+    },
+    "rover_water_purple_v9": {
+      "verified": true
+    },
+    "seeing_red": {
+      "verified": true
+    },
+    "side_sub_back": {
+      "verified": true
+    },
+    "smartbomb_combo_v3": {
+      "verified": true
+    },
+    "smash_midskip_simpler4": {
+      "verified": true
+    },
+    "sokobridge_v4": {
+      "verified": true
+    },
+    "submarine": {
+      "verified": true
+    },
+    "submarine_far_away": {
+      "verified": true
+    },
+    "taking_the_lift": {
+      "verified": true
+    },
+    "the_line_must_be_drawn_HERE": {
+      "verified": true
+    },
+    "three_artifacts_v3": {
+      "verified": true
+    },
+    "torcoban_2": {
+      "verified": true
+    },
+    "torus_blocks_alt_v4": {
+      "verified": true
+    },
+    "trick_landing": {
+      "verified": true
+    },
+    "wand_reintro": {
+      "verified": true
+    },
+    "wasteland": {
+      "verified": true
+    },
+    "zachtronics": {
+      "verified": true
+    },
+    "zachtronics_identity": {
+      "verified": true
+    },
+    "zachtronics_or": {
+      "verified": true
+    },
+    "zachtronics_xor": {
+      "verified": true
+    }
+  }
+}

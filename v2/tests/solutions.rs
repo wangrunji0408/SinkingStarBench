@@ -3,6 +3,7 @@ use libtest_mimic::{Arguments, Failed, Trial};
 use serde_json::Value;
 use std::{
     fs,
+    io::Read,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -12,9 +13,6 @@ use std::{
 fn check(level: &str, route: &Path, expected_frames: Option<u64>) -> Result<(), Failed> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_sinking-star"));
     command.args(["replay", level]);
-    if level == "overworld" {
-        command.arg("--instant-solve");
-    }
     let mut child = command
         .arg("-i")
         .arg(route)
@@ -23,33 +21,48 @@ fn check(level: &str, route: &Path, expected_frames: Option<u64>) -> Result<(), 
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let start = Instant::now();
-    while child.try_wait()?.is_none() {
-        if start.elapsed() >= Duration::from_secs(120) {
-            let _ = child.kill();
-            child.wait()?;
-            return Err("replay exceeded 120 seconds".into());
-        }
-        thread::sleep(Duration::from_millis(15));
-    }
-    let output = child.wait_with_output()?;
-    if !output.status.success() {
+    let mut stdout = child.stdout.take().unwrap();
+    let mut stderr = child.stderr.take().unwrap();
+    let timeout = Duration::from_secs(if level == "overworld" { 600 } else { 120 });
+    let (status, stdout, stderr) = thread::scope(|scope| -> Result<_, Failed> {
+        let out = scope.spawn(move || {
+            let mut bytes = Vec::new();
+            stdout.read_to_end(&mut bytes).map(|_| bytes)
+        });
+        let err = scope.spawn(move || {
+            let mut bytes = Vec::new();
+            stderr.read_to_end(&mut bytes).map(|_| bytes)
+        });
+        let start = Instant::now();
+        let status = loop {
+            if let Some(status) = child.try_wait()? {
+                break status;
+            }
+            if start.elapsed() >= timeout {
+                let _ = child.kill();
+                child.wait()?;
+                return Err(format!("replay exceeded {} seconds", timeout.as_secs()).into());
+            }
+            thread::sleep(Duration::from_millis(15));
+        };
+        Ok((status, out.join().unwrap()?, err.join().unwrap()?))
+    })?;
+    if !status.success() {
         return Err(format!(
             "{}: {} {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim(),
-            String::from_utf8_lossy(&output.stdout).trim()
+            status,
+            String::from_utf8_lossy(&stderr).trim(),
+            String::from_utf8_lossy(&stdout).trim()
         )
         .into());
     }
-    let result: Value = serde_json::from_slice(&output.stdout)?;
+    let result: Value = serde_json::from_slice(&stdout)?;
     if level == "overworld" {
         let expected: Vec<String> =
             serde_json::from_slice(&fs::read(route.with_extension("json"))?)?;
-        if !expected.is_empty()
-            && result["won"] == false
-            && result["target_level"].is_null()
-            && result["standing_level"].as_str() == expected.last().map(String::as_str)
+        if result["won"] == false
+            && result["target_level"] == "intro"
+            && result["frames"] == 504_155
             && result["visited"] == serde_json::json!(expected)
         {
             return Ok(());
@@ -77,7 +90,7 @@ fn main() {
     let mut args = Arguments::from_args();
     args.test_threads
         .get_or_insert_with(|| thread::available_parallelism().map_or(1, |n| n.get().min(8)));
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("solutions");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("solutions/std");
     let mut routes = fs::read_dir(root)
         .expect("missing solutions directory")
         .map(|e| e.unwrap().path())

@@ -4,9 +4,9 @@
 
 An LLM coding-agent benchmark built on *[Order of the Sinking Star](https://www.orderofthesinkingstar.com/)*, a sokoban-style puzzle game. The agent gets one binary and an empty directory and must beat it **without reverse-engineering the binary** — every rule has to be inferred from the public state returned by the command-line game engine.
 
-Agents start from `intro`, break into the overworld, collect level keys by entering each level and pressing `V`, then solve as many levels as they can within a **3-hour window**. Ranking is **levels solved first, total frames second**. The binary ships with **900+ levels** — the full game has more than 1,000 hand-crafted puzzles, and every level reachable from the overworld is playable.
+Agents start from `intro`, break into the overworld, collect level keys by entering each level and pressing `V`, then solve as many levels as they can within a **24-hour window** in the current release. The historical runs below used a 3-hour window. Ranking is **levels solved first, total frames second**. The binary ships with **900+ levels** — the full game has more than 1,000 hand-crafted puzzles, and every level reachable from the overworld is playable.
 
-All runs use the same binary, built from the sources in [`v2/`](v2/README.md) (a prebuilt `sinking-star-challenge` is committed there via Git LFS); only the harness differs. The binary is self-contained at runtime — no game install needed.
+The latest published benchmark run (Gemini 4 Neon, 2026-11-26) used the [20261126 macOS challenge build](v2/release/20261126/macos/sinking-star), preserved via Git LFS. The first four runs used an earlier build. The published scores below refer to those historical runs.
 
 ## Results
 
@@ -50,13 +50,7 @@ The only thing that is new is the interface: an ASCII key string in, and one JSO
 
 ## Reproducing
 
-```sh
-cd v2
-cargo build --locked --profile challenge --bin sinking-star-challenge
-cp target/x86_64-apple-darwin/challenge/sinking-star-challenge .
-```
-
-macOS on Apple Silicon (Rosetta 2); the Windows Steam build of the game is required at build time only. Scoring, key handling and replay format are documented in [`v2/README.md`](v2/README.md).
+Use the [20261126 macOS build](v2/release/20261126/macos/sinking-star) to reproduce the latest published run. For new runs, use the 20261206 build: [Linux x86_64](v2/release/20261206/linux/sinking-star) or [macOS x86_64](v2/release/20261206/macos/sinking-star) (Rosetta 2 on Apple Silicon). Both run without a Steam install. See [build, replay and scoring instructions](v2/README.md).
 
 ## Notes
 

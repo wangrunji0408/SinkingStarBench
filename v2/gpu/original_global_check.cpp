@@ -6,11 +6,13 @@ int main(int argc,char**argv){try{if(argc!=7&&argc!=8)throw std::runtime_error("
  std::ifstream list(probe);if(!list)throw std::runtime_error("Missing material probe list");
  std::string name;unsigned count=0;while(std::getline(list,name)){if(!materials.assets.count(name)||!materials.load(ctx.data(),name))throw std::runtime_error("Catalog material unavailable: "+name);++count;}
  printf("Verified %u catalog materials with original initializer\n",count);return 0;
-}if(argc==8){OriginalWorld world(argv[7],runtime,ctx);std::string effectPath=argv[7];const auto suffix=effectPath.find_last_of('.');if(suffix!=std::string::npos)effectPath.resize(suffix);effectPath+=".effects";world.effects.load(effectPath.c_str(),runtime,ctx);printf("Original world loaded: %zu entities\n",world.entities.size());if(getenv("SINKING_RENDER_FRAME")){if(!getenv("SINKING_SERVE")){std::string snapshot=argv[7];auto dot=snapshot.find_last_of('.');if(dot!=std::string::npos)snapshot.resize(dot);snapshot+=".snapshot";if(std::ifstream(snapshot))world.update(snapshot.c_str());}OriginalFrame frame(host,runtime,ctx,world,!getenv("SINKING_SERVE"));if(getenv("SINKING_SERVE")){std::string line;std::cout<<"READY"<<std::endl;while(std::getline(std::cin,line)){auto tab=line.find('\t');if(tab==std::string::npos)throw std::runtime_error("Expected snapshot and output paths");using Clock=std::chrono::steady_clock;
+}if(argc==8){OriginalWorld world(argv[7],runtime,ctx);std::string effectPath=argv[7];const auto suffix=effectPath.find_last_of('.');if(suffix!=std::string::npos)effectPath.resize(suffix);effectPath+=".effects";world.effects.load(effectPath.c_str(),runtime,ctx);printf("Original world loaded: %zu entities\n",world.entities.size());if(getenv("SINKING_RENDER_FRAME")){if(!getenv("SINKING_SERVE")){std::string snapshot=argv[7];auto dot=snapshot.find_last_of('.');if(dot!=std::string::npos)snapshot.resize(dot);snapshot+=".snapshot";if(std::ifstream(snapshot))world.update(snapshot.c_str(),runtime,ctx);}OriginalFrame frame(host,runtime,ctx,world,!getenv("SINKING_SERVE"));if(getenv("SINKING_SERVE")){std::string line;std::cout<<"READY"<<std::endl;while(std::getline(std::cin,line)){
+ if(line=="SAVE_FOG"){world.saveFogState();std::cout<<"FOG_SAVED"<<std::endl;continue;}
+ auto tab=line.find('\t');if(tab==std::string::npos)throw std::runtime_error("Expected snapshot and output paths");using Clock=std::chrono::steady_clock;
  const bool profile=getenv("SINKING_FRAME_PROFILE")!=nullptr;
  Clock::time_point start,updated;
  if(profile)start=Clock::now();
- world.update(line.substr(0,tab).c_str());
+ world.update(line.substr(0,tab).c_str(),runtime,ctx);
  if(profile)updated=Clock::now();
  if(getenv("SINKING_MOVIE"))world.moviePose(line.substr(0,tab)+".pose");
  if(profile){using Ms=std::chrono::duration<double,std::milli>;fprintf(stderr,"SceneProfile update_ms=%.3f pose_ms=%.3f\n",Ms(updated-start).count(),Ms(Clock::now()-updated).count());}

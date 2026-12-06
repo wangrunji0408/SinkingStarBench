@@ -40,7 +40,7 @@ create((uint8_t*)0x140b59fa8ull,393216,96,8); // particle_params_buffer
 create((uint8_t*)0x140b5a0c8ull,480000,16,8); // outline_params_buffer
 create((uint8_t*)0x140b5a548ull,24576,48,8); // rover_params_buffer
 create((uint8_t*)0x140b5a428ull,1600,16,8); // voice_log_params_buffer
-create((uint8_t*)0x140b5a1e8ull,2048,16,8); // ocean_buffer
+create((uint8_t*)0x140b5a1e8ull,oceanCapacity*16,16,8); // ocean_buffer
 create((uint8_t*)0x140b5a308ull,917504,112,8); // mirage_params_buffer
 create((uint8_t*)0x140b59d68ull,6400000,16,8); // river_ripple_vertex_buffer
 create((uint8_t*)0x140b59e88ull,1600000,16,8); // river_ripple_buffer
@@ -50,7 +50,7 @@ cpuMemory.emplace_back(393216);*(void**)0x140b5a0b8ull=cpuMemory.back().data();
 cpuMemory.emplace_back(480000);*(void**)0x140b5a1d8ull=cpuMemory.back().data();
 cpuMemory.emplace_back(24576);*(void**)0x140b5a658ull=cpuMemory.back().data();
 cpuMemory.emplace_back(1600);*(void**)0x140b5a538ull=cpuMemory.back().data();
-cpuMemory.emplace_back(2048);*(void**)0x140b5a2f8ull=cpuMemory.back().data();
+cpuMemory.emplace_back(oceanCapacity*16);*(void**)0x140b5a2f8ull=cpuMemory.back().data();
 cpuMemory.emplace_back(917504);*(void**)0x140b5a418ull=cpuMemory.back().data();
 cpuMemory.emplace_back(6400000);*(void**)0x140b59e78ull=cpuMemory.back().data();
 cpuMemory.emplace_back(1600000);*(void**)0x140b59f98ull=cpuMemory.back().data();

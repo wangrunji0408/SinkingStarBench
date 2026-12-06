@@ -6,13 +6,24 @@ const TMP: usize = 0x130000;
 const GRID: usize = 0x120000;
 use layout::IMAGE_BASE as BASE;
 const STACK: usize = 0x2e0008;
+static ADULT_DRAGON: std::sync::OnceLock<(usize, usize)> = std::sync::OnceLock::new();
 pub fn json(key: &str) -> J {
     serde_json::from_slice(&crate::assets::read(key)).unwrap()
 }
 pub unsafe fn alloc(n: usize) -> usize {
+    if heap::enabled() {
+        heap::take(n)
+    } else {
+        bump(n)
+    }
+}
+pub unsafe fn bump(n: usize) -> usize {
     let n = n.max(16).checked_add(15).unwrap() & !15;
     let p = *guest_cursor;
-    assert!(n <= 0x40000000 - p);
+    assert!(
+        n <= heap_end - p,
+        "guest heap exhausted: {n} bytes at {p:#x}"
+    );
     *guest_cursor += n;
     std::ptr::write_bytes(p as *mut u8, 0, n);
     p
@@ -26,7 +37,7 @@ unsafe fn string(p: usize, s: &str) {
     put(p, [s.len(), dest]);
 }
 // Drive one statically linked r68307 routine using the same guest stack as a frame.
-unsafe fn call(pc: usize, args: &[usize], stack: &[usize]) {
+pub(super) unsafe fn call(pc: usize, args: &[usize], stack: &[usize]) {
     for (i, &v) in [2, 3, 7, 8].iter().zip(args) {
         reg(*i, v as u64)
     }
@@ -143,6 +154,42 @@ unsafe fn graphs() -> HashMap<String, usize> {
     }
     graphs
 }
+// The headless copy path copies saved fields only. In the full game the
+// visual loader binds an animation graph and player to the new entity.
+// A trial reset copies first to a prototype and then back to a live actor.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn star_clone_animation(_: usize, source: usize, dest: usize, _: usize) {
+    let ty = get::<usize>(source + layout::TYPE);
+    if ty != 0x1406a80d8 || ty != get::<usize>(dest + layout::TYPE) {
+        return;
+    }
+    let graph = get::<usize>(source + layout::GRAPH);
+    if graph == 0 || get::<usize>(dest + layout::GRAPH) != 0 {
+        return;
+    }
+    put(dest + layout::GRAPH, graph);
+    // Monster.animation_state.animation_state (r68307).
+    put(dest + 0x5b0, dest);
+    put(dest + 0x5b8, get::<usize>(source + 0x5b8));
+    if get::<usize>(dest + layout::PLAYER) == 0 {
+        bind_animation_player(dest);
+    }
+}
+pub unsafe fn bind_animation_player(p: usize) {
+    let player = alloc(layout::PLAYER_SIZE);
+    put(player + 0x128, 1u8);
+    put(player + 0x158, p);
+    put(p + layout::PLAYER, player);
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn star_adult_dragon_animation(_: usize, dragon: usize, _: usize, _: usize) {
+    let &(graph, state_entity_offset) = ADULT_DRAGON.get().unwrap();
+    put(dragon + layout::GRAPH, graph);
+    put(dragon + state_entity_offset, dragon);
+    if get::<usize>(dragon + layout::PLAYER) == 0 {
+        bind_animation_player(dragon);
+    }
+}
 pub type WorldLayout = (usize, Vec<(usize, usize)>, u8);
 // Set up the original context, register types and graphs, then enter the chosen scene.
 pub unsafe fn world(key: &str, capture_ranges: bool) -> WorldLayout {
@@ -152,6 +199,7 @@ pub unsafe fn world(key: &str, capture_ranges: bool) -> WorldLayout {
             && !key.is_empty()
     );
     let (mut source, fx, decoder, view) = scene::read(key);
+    door_arrival::locate(&mut source);
     // Retail load (0x140437bc7..0x140437d0e) removes demo-phase signs.
     // The headless loader does not run that presentation/campaign setup pass.
     if key == "overworld" {
@@ -170,7 +218,14 @@ pub unsafe fn world(key: &str, capture_ranges: bool) -> WorldLayout {
     for a in [CTX, layout::GAME_CONTEXT] {
         for (off, v) in [
             (0x90, W),
-            (0x10, layout::GAME_ALLOC),
+            (
+                0x10,
+                if capture_ranges || key != "overworld" {
+                    layout::GAME_ALLOC
+                } else {
+                    layout::IMAGE_BASE + 0x1840
+                },
+            ),
             (0x50, 0x2fe000),
             (0x20, 0x2fe100),
         ] {
@@ -181,9 +236,16 @@ pub unsafe fn world(key: &str, capture_ranges: bool) -> WorldLayout {
     put(W + 0x3ef0, W);
     put(layout::CURRENT_WORLD, W);
     put(layout::WORLD_SCRATCH, alloc(0x2000));
+    door_arrival::install_progress();
     call(layout::REGISTER_DEFAULTS, &[], &[]);
     call(layout::INIT_CATALOGS, &[], &[]);
     let graphs = graphs();
+    ADULT_DRAGON
+        .set((
+            graphs[scene_filter::CREATURE_GRAPHS[0]],
+            u(&schema["Friendly_Dragon"]["fields"]["animation_state.animation_state.entity"][0]),
+        ))
+        .unwrap();
     put(
         layout::MESH_ALLOCATOR,
         get::<[u8; 16]>(layout::GAME_CONTEXT + 0x10),
@@ -225,6 +287,7 @@ pub unsafe fn world(key: &str, capture_ranges: bool) -> WorldLayout {
     };
     let mut ents = vec![];
     let mut types = HashMap::new();
+    let mut constructor_fields = HashMap::new();
     for e in &source {
         let id = u(&e[0]);
         let k = e[1].as_str().unwrap();
@@ -235,7 +298,10 @@ pub unsafe fn world(key: &str, capture_ranges: bool) -> WorldLayout {
         let handle = get::<usize>(p + layout::LOCATOR);
         ctor(s, p);
         put(p + layout::LOCATOR, handle);
-        let mut f = decoder.defaults(k, p);
+        let mut f = constructor_fields
+            .entry(k)
+            .or_insert_with(|| decoder.constructor_fields(k))
+            .defaults(p);
         for (name, v) in e[2].as_object().unwrap() {
             if f.get(name) != Some(v) {
                 f.insert(name.clone(), v.clone());
@@ -311,10 +377,7 @@ pub unsafe fn world(key: &str, capture_ranges: bool) -> WorldLayout {
             };
             put(p + layout::GRAPH, graphs[n]);
         }
-        let player = alloc(layout::PLAYER_SIZE);
-        put(player + 0x128, 1u8);
-        put(player + 0x158, p);
-        put(p + layout::PLAYER, player);
+        bind_animation_player(p);
         ents.push((k, p));
     }
     let bindings = meshes.db["bindings"].as_object().unwrap().clone();
@@ -381,6 +444,9 @@ pub unsafe fn world(key: &str, capture_ranges: bool) -> WorldLayout {
     let nx = get::<usize>(settings + layout::GRID_X);
     let ny = get::<usize>(settings + layout::GRID_Y);
     put(GRID, [nx, ny, nx * ny]);
+    // The original level loader copies this flag into the proximity grid as
+    // well. White beams use it for distance checks across a map seam.
+    put(GRID + 0x18, get::<u8>(settings + layout::GRID_WRAPPING));
     put(GRID + 0x1c, get::<[u8; 12]>(settings + layout::GRID_CORNER));
     put(GRID + 0x30, alloc(nx * ny * 40));
     for &(_, p) in &ents {

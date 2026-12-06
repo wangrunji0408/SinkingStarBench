@@ -9,17 +9,29 @@ pub enum Key {
     Undo,
     Slow(bool),
     Run(bool),
+    Fast(bool),
     Frames(u32),
+    WaitAt(u32, [i16; 3]),
 }
 pub fn parse(bytes: &[u8]) -> Result<Vec<Key>, String> {
     use Key::*;
     let mut keys = Vec::new();
     let mut i = 0;
+    let mut line_start = true;
     let mut total = 0u32;
     while i < bytes.len() {
         let start = i;
         let b = bytes[i];
         i += 1;
+        match b {
+            b'\n' | b'\r' => { line_start = true; continue; }
+            b' ' | b'\t' => continue,
+            b'#' if line_start => {
+                while i < bytes.len() && !matches!(bytes[i], b'\r' | b'\n') { i += 1; }
+                continue;
+            }
+            _ => line_start = false,
+        }
         keys.push(match b {
             b'R' => Direction(0),
             b'U' => Direction(1),
@@ -30,10 +42,32 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Key>, String> {
             b'V' => Take,
             b'F' => Dragon,
             b'Z' => Undo,
+            b'A' => Fast(true),
+            b'a' => Fast(false),
             b'S' => Run(true),
             b's' => Run(false),
             b'K' => Slow(true),
             b'k' => Slow(false),
+            b'W' => {
+                let bad = || format!("expected W(id,x,y,z) at byte {start}");
+                if bytes.get(i) != Some(&b'(') { return Err(bad()); }
+                i += 1;
+                let mut field = |delimiter, signed| -> Result<&str, String> {
+                    let begin = i;
+                    if signed && bytes.get(i) == Some(&b'-') { i += 1; }
+                    let digits = i;
+                    while bytes.get(i).is_some_and(u8::is_ascii_digit) { i += 1; }
+                    if i == digits || bytes.get(i) != Some(&delimiter) { return Err(bad()); }
+                    i += 1;
+                    Ok(std::str::from_utf8(&bytes[begin..i-1]).unwrap())
+                };
+                let id = field(b',', false)?.parse().map_err(|_| bad())?;
+                let mut pos = [0; 3];
+                for (coord, delimiter) in pos.iter_mut().zip(b",,)") {
+                    *coord = field(*delimiter, true)?.parse().map_err(|_| bad())?;
+                }
+                WaitAt(id, pos)
+            }
             b'T' => {
                 let mut n = 0u32;
                 if !bytes.get(i).is_some_and(u8::is_ascii_digit) {

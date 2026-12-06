@@ -118,14 +118,20 @@ fn game() -> Res<PathBuf> {
     }
     Ok(p.canonicalize()?)
 }
-fn trace(level: &str, ops: &str, mode: &str, fps: Option<u32>) -> Res<Trace> {
+fn trace(
+    level: &str,
+    ops: &str,
+    mode: &str,
+    fps: Option<u32>,
+    frame_limit: Option<u64>,
+) -> Res<Trace> {
     let mut command = Command::new(env::current_exe()?);
     command.args(["render", level, mode]);
-    if crate::overworld::enabled() {
-        command.arg("--instant-solve");
-    }
     if let Some(fps) = fps {
         command.args(["--fps", &fps.to_string()]);
+    }
+    if let Some(limit) = frame_limit {
+        command.args(["--movie-frame-limit", &limit.to_string()]);
     }
     let mut c = Trace(
         command
@@ -271,8 +277,14 @@ fn draw(g: &mut Worker, dir: &Path, output: &Path) -> Res<()> {
         output.display()
     ))
 }
-fn key_trace(level: &str, ops: &str, mode: &str, expected: Option<u64>) -> Res<J> {
-    let mut c = trace(level, ops, mode, None)?;
+fn key_trace(
+    level: &str,
+    ops: &str,
+    expected: Option<u64>,
+    limit: Option<(u32, u64)>,
+) -> Res<J> {
+    let (fps, end) = limit.map_or((None, None), |(fps, end)| (Some(fps), Some(end)));
+    let mut c = trace(level, ops, "--movie-keys", fps, end)?;
     let t: J = serde_json::from_reader(c.reader())?;
     if !c.wait()? || expected.is_some_and(|x| t["won"] != true || t["ticks"] != x) {
         return Err("key trace failed victory check".into());
@@ -289,6 +301,8 @@ fn movie(
     size: Dimensions,
     fps: u32,
     quality: u8,
+    range: (u64, Option<u64>),
+    audio: bool,
 ) -> Res<J> {
     let step = u64::from(GAME_FPS / fps);
     let fps64 = u64::from(fps);
@@ -318,9 +332,11 @@ fn movie(
                 game.as_os_str().as_encoded_bytes(),
                 &size.width.to_le_bytes(),
                 &size.height.to_le_bytes(),
-                &[crate::overworld::enabled() as u8],
                 &fps.to_le_bytes(),
-                &[quality]
+                &range.0.to_le_bytes(),
+                &[u8::from(range.1.is_some())],
+                &range.1.unwrap_or_default().to_le_bytes(),
+                &[quality, u8::from(audio)]
             ]
             .concat()
         )
@@ -331,7 +347,7 @@ fn movie(
             if !profile
                 && j["fingerprint"] == fingerprint
                 && expected.is_none_or(|t| j["won"] == true && j["ticks"] == t)
-                && probe(out, size, fps).ok() == j["frames"].as_u64()
+                && probe(out, size, fps, audio).ok() == j["frames"].as_u64()
             {
                 return Ok(j);
             }
@@ -341,10 +357,31 @@ fn movie(
     if part.0.exists() {
         fs::remove_file(&part.0)?;
     }
+    if audio {
+        for (program, flag) in [
+            ("python3", "--version"),
+            ("ffmpeg", "-version"),
+            ("vgmstream-cli", "-h"),
+        ] {
+            Command::new(program)
+                .arg(flag)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map_err(|e| format!("--audio requires {program}: {e}"))?;
+        }
+    }
     let tmp = Temp::new()?;
     let d = &tmp.0;
-    let t = key_trace(level, ops, "--movie-keys", expected)?;
-    let mut c = trace(level, ops, "--movie-stream", Some(fps))?;
+    // An overworld tour can contain hours of gameplay after the requested
+    // clip. Bound both passes, unless the caller asked to verify the full run.
+    let limit = if level == "overworld" && expected.is_none() {
+        range.1
+    } else {
+        None
+    };
+    let t = key_trace(level, ops, expected, limit.map(|end| (fps, end)))?;
+    let mut c = trace(level, ops, "--movie-stream", Some(fps), limit)?;
     let mut lines = BufReader::new(c.reader()).lines();
     let h: J = serde_json::from_str(&lines.next().ok_or("missing header")??)?;
     lap("trace_startup");
@@ -365,60 +402,119 @@ fn movie(
     ];
     let ticks = num(&t["ticks"]);
     let tail = num(&t["render_ticks"]).saturating_sub(ticks);
-    let clip_frames = 1 + ticks.div_ceil(step) + tail.div_ceil(step);
+    let clip_frames = t["frames"]
+        .as_u64()
+        .unwrap_or(1 + ticks.div_ceil(step) + tail.div_ceil(step));
     let host = install_worker(d)?;
     let mut enc = video::Video::open(&part.0, &t, num(&t["view"]) as u8, size, fps, quality)?;
     let (mut frames, mut gpu, mut resources, mut end) = (0u64, None, J::Null, J::Null);
+    let mut fog_history = vec![];
     lap("encoder_setup");
-    for line in lines {
-        let f: J = serde_json::from_str(&line?)?;
-        if f["end"] == true {
-            end = f;
-            break;
-        }
-        lap("trace_frames");
-        let r = scene.update(d, &mut assets, &f)?;
-        // Avoid restarting the worker in the final second of the clip.
-        // Topology changes always get a fresh worker.
-        let recycle = starts
-            .last()
-            .is_some_and(|last| frames - last >= 60 * fps64)
-            && clip_frames.saturating_sub(frames) > fps64;
-        let restart = r.is_some() || gpu.is_none() || recycle;
-        if let Some(r) = r {
-            resources = r
-        }
-        lap("scene_updates");
-        if restart {
-            starts.push(frames);
-            if profile {
-                if let Some(g) = gpu.as_ref() {
-                    worker_timings.record(g)?;
-                }
+    let render_result = (|| -> Res<()> {
+        for line in lines {
+            let f: J = serde_json::from_str(&line?)?;
+            if f["end"] == true {
+                end = f;
+                break;
             }
-            drop(gpu.take());
-            let g = start_worker(&host, d, level, runtime, game, &resources, out, size)
+            lap("trace_frames");
+            if range.1.is_some_and(|end| frames >= end) {
+                frames += 1;
+                continue;
+            }
+            let r = scene.update(d, &mut assets, &f, frames >= range.0)?;
+            // Avoid restarting the worker in the final second of the clip.
+            // Topology changes always get a fresh worker.
+            let recycle = starts
+                .last()
+                .is_some_and(|last| frames - last >= 60 * fps64)
+                && clip_frames.saturating_sub(frames) > fps64;
+            let restart = r.is_some() || gpu.is_none() || recycle;
+            if let Some(r) = r {
+                resources = r
+            }
+            lap("scene_updates");
+            if frames < range.0 {
+                scene.record_fog_sample(&f, &mut fog_history);
+                enc.advance_overlay();
+                frames += 1;
+                continue;
+            }
+            if restart {
+                starts.push(frames);
+                if profile {
+                    if let Some(g) = gpu.as_ref() {
+                        worker_timings.record(g)?;
+                    }
+                }
+                if let Some(g) = gpu.as_mut() {
+                    // Carry both settled rooms and any reveals still fading.
+                    g.send("SAVE_FOG")?;
+                    g.until("FOG_SAVED")?;
+                } else if !fog_history.is_empty() {
+                    // A cropped clip has no earlier worker. Reconstruct the fog
+                    // from the positions in its skipped prefix on the first draw.
+                    fs::write(d.join("world.fog-history"), &fog_history)?;
+                    fog_history = vec![];
+                }
+                drop(gpu.take());
+                let g = start_worker(&host, d, level, runtime, game, &resources, out, size)
+                    .map_err(|e| format!("{level} frame {frames}: {e}"))?;
+                gpu = Some(g);
+            }
+            lap("gpu_startup");
+            poses.write(&mut assets, d, &f, &scene)?;
+            lap("poses");
+            let g = gpu.as_mut().unwrap();
+            let slot = (frames % 2) as usize;
+            draw(g, d, &paths[slot]).map_err(|e| format!("{level} frame {frames}: {e}"))?;
+            if frames > range.0 {
+                enc.push(slots[slot ^ 1].bytes())?;
+            }
+            lap("submit_and_encode_previous");
+            g.until("DONE")
                 .map_err(|e| format!("{level} frame {frames}: {e}"))?;
-            gpu = Some(g);
+            lap("draw_wait_remaining");
+            frames += 1;
         }
-        lap("gpu_startup");
-        poses.write(&mut assets, d, &f, &scene.entities)?;
-        lap("poses");
-        let g = gpu.as_mut().unwrap();
-        let slot = (frames % 2) as usize;
-        draw(g, d, &paths[slot]).map_err(|e| format!("{level} frame {frames}: {e}"))?;
-        if frames > 0 {
-            enc.push(slots[slot ^ 1].bytes())?;
+        Ok(())
+    })();
+    if let Err(error) = render_result {
+        // Only DONE frames are counted. If the next submission failed early,
+        // its predecessor is still safe in the opposite readback slot.
+        let complete_end = range.1.unwrap_or(frames).min(frames);
+        let completed = complete_end.saturating_sub(range.0);
+        if completed == 0 {
+            return Err(error);
         }
-        lap("submit_and_encode_previous");
-        g.until("DONE")
-            .map_err(|e| format!("{level} frame {frames}: {e}"))?;
-        lap("draw_wait_remaining");
-        frames += 1;
+        let recovered = (|| -> Res<PathBuf> {
+            if u64::from(enc.encoded_frames()) < completed {
+                enc.push(slots[((complete_end - 1) % 2) as usize].bytes())?;
+            }
+            enc.finish()?;
+            if probe(&part.0, size, fps, false)? != completed {
+                return Err("recovered video has unexpected duration".into());
+            }
+            let path = out.with_extension(format!("frames-{}-{complete_end}.mp4", range.0));
+            fs::rename(&part.0, &path)?;
+            Ok(path)
+        })();
+        return Err(match recovered {
+            Ok(path) => format!(
+                "{error}; saved {completed} silent frames to {}",
+                path.display()
+            ),
+            Err(e) => format!("{error}; could not finalize completed frames: {e}"),
+        }
+        .into());
     }
-    if frames > 0 {
-        enc.push(slots[((frames - 1) % 2) as usize].bytes())?;
+    let end_frame = range.1.unwrap_or(frames);
+    if end_frame > frames || range.0 >= end_frame {
+        return Err(format!("frame range outside {frames} video frames").into());
     }
+    let encoded = end_frame - range.0;
+    // The final readback is still pending in the double buffer.
+    enc.push(slots[((end_frame - 1) % 2) as usize].bytes())?;
     if profile {
         if let Some(g) = gpu.as_ref() {
             worker_timings.record(g)?;
@@ -427,23 +523,33 @@ fn movie(
     drop(gpu);
     enc.finish()?;
     let trace_ok = c.wait()?;
-    let video_frames = probe(&part.0, size, fps)?;
+    let video_frames = probe(&part.0, size, fps, false)?;
     if !trace_ok
         || end["frames"] != frames
         || end["won"] != t["won"]
         || end["target_level"] != t["target_level"]
         || end["ticks"] != t["ticks"]
         || end["render_ticks"] != t["render_ticks"]
+        || end["truncated"] != t["truncated"]
+        || (limit.is_some() && t["frames"] != frames)
         || end["standing_level"] != t["standing_level"]
         || end["visited"] != t["visited"]
         || end["settled"] != t["settled"]
         || expected.is_some_and(|_| frames != clip_frames)
-        || video_frames != frames
+        || video_frames != encoded
     {
         return Err(format!("incomplete replay or video for {level}: trace_ok={trace_ok}, end={end}, expected ticks={} won={}, rendered frames={frames}, video frames={video_frames}", t["ticks"], t["won"]).into());
     }
     lap("finish_validate");
-    let mut j = json!({"level":level,"ops":ops,"engine":identity,"fingerprint":fingerprint,"frames":frames,"ticks":end["ticks"],"render_ticks":end["render_ticks"],"won":end["won"],"target_level":end["target_level"],"settled":end["settled"],"width":size.width,"height":size.height,"fps":fps,"encoding":{"quality":quality},"seconds":frames as f64/f64::from(fps),"codec":"hevc","render_seconds":start.elapsed().as_secs_f64()});
+    let mut j = json!({"level":level,"ops":ops,"engine":identity,"fingerprint":fingerprint,"frames":encoded,"ticks":end["ticks"],"render_ticks":end["render_ticks"],"won":end["won"],"target_level":end["target_level"],"settled":end["settled"],"width":size.width,"height":size.height,"fps":fps,"encoding":{"quality":quality},"seconds":encoded as f64/f64::from(fps),"codec":"hevc","render_seconds":start.elapsed().as_secs_f64()});
+    if range != (0, None) {
+        j["frame_range"] = json!([range.0, end_frame]);
+        if end["truncated"] == true {
+            j["truncated"] = true.into();
+        } else {
+            j["source_frames"] = frames.into();
+        }
+    }
     for key in ["standing_level", "visited"] {
         if let Some(value) = end.get(key) {
             j[key] = value.clone();
@@ -452,7 +558,28 @@ fn movie(
     if profile {
         j["profile"] = json!({"seconds":phases,"gpu_start_frames":starts,"worker_mean_ms":worker_timings.mean_ms()});
     }
-    fs::rename(&part.0, out)?;
+    if audio {
+        let mixed = Partial(out.with_extension("audio.partial.mp4"));
+        fs::write(d.join("audio.json"), serde_json::to_vec(&t)?)?;
+        let output = Command::new("python3")
+            .args(["-c", include_str!("audio.py")])
+            .arg(game)
+            .arg(d)
+            .arg(&part.0)
+            .arg(&mixed.0)
+            .arg(level)
+            .args([range.0.to_string(), end_frame.to_string(), fps.to_string()])
+            .stderr(Stdio::inherit())
+            .output()?;
+        if !output.status.success() || probe(&mixed.0, size, fps, true)? != encoded {
+            return Err("could not create game soundtrack".into());
+        }
+        j["audio"] = serde_json::from_slice(&output.stdout)?;
+        j["render_seconds"] = start.elapsed().as_secs_f64().into();
+        fs::rename(&mixed.0, out)?;
+    } else {
+        fs::rename(&part.0, out)?;
+    }
     atom(&meta, &j)?;
     Ok(j)
 }
@@ -497,6 +624,16 @@ pub fn run(args: Render) -> Res<()> {
     let fps = args.fps.unwrap_or(DEFAULT_FPS);
     let quality = args.quality.unwrap_or(92);
     let format = output.as_deref().and_then(image::Format::from_path);
+    let range = (args.start_frame.unwrap_or(0), args.end_frame);
+    if format.is_some() && (args.start_frame.is_some() || args.end_frame.is_some()) {
+        return Err("--start-frame and --end-frame only apply to video output".into());
+    }
+    if range.1.is_some_and(|end| end <= range.0) {
+        return Err("--end-frame must be greater than --start-frame".into());
+    }
+    if format.is_some() && args.audio {
+        return Err("--audio only applies to video output".into());
+    }
     if format.is_some() && args.quality.is_some() {
         return Err("--quality only applies to video output".into());
     }
@@ -554,6 +691,7 @@ pub fn run(args: Render) -> Res<()> {
                                 "-o",
                             ])
                             .arg(&p);
+                        if args.audio { child.arg("--audio"); }
                         if let Some(ticks) = expected {
                             child.args(["--expected-ticks", &ticks.to_string()]);
                         }
@@ -620,7 +758,7 @@ pub fn run(args: Render) -> Res<()> {
     let result = match format {
         Some(format) => image::render(level, &ops, &out, verified, &runtime, &g, format, size)?,
         None => movie(
-            level, &ops, &out, verified, &runtime, &g, size, fps, quality,
+            level, &ops, &out, verified, &runtime, &g, size, fps, quality, range, args.audio,
         )?,
     };
     println!("{result}");

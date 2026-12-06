@@ -1,5 +1,7 @@
 # Private member offsets exposed by original code, not by Jai Type_Info.
 # Symbol  operand-offset  containing-type  width  instruction context
+EGGS 4 Entity_Manager 16 49 3b ac 24 ? ? ? ? 0f 8d ? ? ? ? 49 8b 84 24 ? ? ? ? 4c 8b 2c e8 49 83 bd
+JUDGES 3 Entity_Manager 16 48 8b 82 ? ? ? ? 48 85 c0 74 ? 48 83 f8 02 7d ? 48 8b 82
 FAMILY_COUNT 3 Entity_Manager 8 48 8b 82 ? ? ? ? 48 85 c0 7e ? 48 89 d6 48 89 cf 48 8b 8a ? ? ? ? 45 31 ff
 FAMILY_IDS 21 Entity_Manager 8 48 8b 82 ? ? ? ? 48 85 c0 7e ? 48 89 d6 48 89 cf 48 8b 8a ? ? ? ? 45 31 ff
 ACTIVE_FAMILY 6 Entity_Manager 8 4c 89 cb 4c 8b a6 ? ? ? ? 48 8d 44 24 48

@@ -24,7 +24,7 @@ fn lz4(b: &[u8], size: usize) -> Vec<u8> {
     assert_eq!(n, size);
     d
 }
-use serde_json::{json, Map, Value as J};
+use serde_json::{Map, Value as J, json};
 use std::{collections::BTreeSet, fs, path::Path};
 fn u32r(b: &[u8], a: usize) -> usize {
     u32::from_le_bytes(b[a..a + 4].try_into().unwrap()) as usize

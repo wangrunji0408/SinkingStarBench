@@ -4,7 +4,11 @@
 include!("engine.rs");
 mod movie;
 mod overworld;
+mod position_trace;
+#[cfg(target_os = "macos")]
 mod render;
+mod retail_save;
+mod search_worker;
 
 mod cli;
 use clap::{CommandFactory, Parser};
@@ -24,6 +28,22 @@ fn main() {
         None => {
             cli::Cli::command().print_long_help().unwrap();
             println!();
+        }
+        Some(SearchWorker {
+            inspect_radius,
+            after_visits,
+            load,
+        }) => {
+            if let Err(error) = unsafe {
+                search_worker::run(
+                    inspect_radius,
+                    after_visits.map(|n| n.get()),
+                    load.as_deref(),
+                )
+            } {
+                eprintln!("search-worker: {error}");
+                std::process::exit(1);
+            }
         }
         Some(ListLevels) => {
             let mut out = std::io::stdout().lock();
@@ -49,9 +69,20 @@ fn main() {
             input,
             state,
             trace,
-            instant_solve,
+            heap_stats,
+            save,
+            load,
             inspect_radius,
+            positions,
+            from_overworld_door,
+            source_runner,
         }) => {
+            if let (Some(source), Some(runner)) = (from_overworld_door, source_runner) {
+                if let Err(e) = door_arrival::prepare(&level, &runner, &source) {
+                    eprintln!("door continuation: {e}");
+                    std::process::exit(2);
+                }
+            }
             if !has_scene(&level) {
                 cli::Cli::command()
                     .error(
@@ -64,18 +95,21 @@ fn main() {
                 if env::var_os("STAR_BATCH").is_some() {
                     install_batch_signals();
                 }
-                if instant_solve {
-                    if level != "overworld" {
-                        eprintln!("--instant-solve requires overworld");
-                        std::process::exit(2);
-                    }
-                    overworld::enable();
-                }
-                if inspect_radius.is_some() && level != "overworld" {
-                    eprintln!("--inspect-radius requires overworld");
+                if (inspect_radius.is_some() || positions.is_some()) && level != "overworld" {
+                    eprintln!("--inspect-radius and --positions require overworld");
                     std::process::exit(2);
                 }
-                replay(&level, input, trace.as_deref(), inspect_radius, state);
+                replay(
+                    &level,
+                    input,
+                    trace.as_deref(),
+                    inspect_radius,
+                    state,
+                    heap_stats,
+                    save.as_deref(),
+                    load.as_deref(),
+                    positions.as_deref(),
+                );
             }
         }
     }
@@ -89,9 +123,18 @@ unsafe fn install_batch_signals() {
     extern "C" fn fail(n: i32) {
         unsafe { _exit(128 + n) }
     }
-    for s in [4, 5, 6, 7, 10, 11] {
+    #[cfg(target_os = "macos")]
+    let sigbus = 10;
+    #[cfg(target_os = "linux")]
+    let sigbus = 7;
+    for s in [4, 5, 6, sigbus, 11] {
         signal(s, fail);
     }
+}
+
+fn save_error(flag: &str, error: std::io::Error) -> ! {
+    eprintln!("{flag}: {error}");
+    std::process::exit(2);
 }
 
 unsafe fn replay(
@@ -100,6 +143,10 @@ unsafe fn replay(
     trace_path: Option<&Path>,
     _radius: Option<u8>,
     state: bool,
+    heap_stats: bool,
+    save: Option<&Path>,
+    load: Option<&Path>,
+    positions: Option<&Path>,
 ) {
     let route = input
         .read()
@@ -111,8 +158,10 @@ unsafe fn replay(
         });
     let (level, ranges) = init_world(key, trace_path.is_some());
     check_mapping();
-    let mut frames = 0;
-    let mut ctrl = false;
+    if let Some(path) = load {
+        retail_save::load(key, path).unwrap_or_else(|e| save_error("--load", e));
+    }
+    let (mut frames, mut ctrl, mut ticks) = (0u32, false, 0);
     let mut counts = Vec::<usize>::new();
     let mut trace = trace_path.map(|path| std::io::BufWriter::new(fs::File::create(path).unwrap()));
     let tail = [
@@ -124,19 +173,46 @@ unsafe fn replay(
         (W + 0x67f0, 8),
         (W + 0x4178, 4),
     ];
+    let mut positions_log =
+        positions.map(|_| position_trace::PositionTrace::new(frames, route.len()));
+    let mut index = 0;
     let start = Instant::now();
-    let result = play_route(&route, |step| {
+    let result = play_segment(&route, &mut ticks, true, |step| {
         match step {
-            ReplayStep::Input(_, key) => {
-                op(key, &mut ctrl);
+            ReplayStep::Input(i, key) => {
+                let before = (positions_log.is_some() && matches!(key, routes::Key::Take))
+                    .then(|| (overworld::visit_count(), overworld::enterable_position()));
+                let queued = op(key, &mut ctrl);
+                if let Some(log) = &mut positions_log {
+                    log.input(i, queued, frames);
+                    if let Some((n, Some((name, pos)))) = before {
+                        if n < overworld::visit_count() {
+                            log.visits.push((i, frames, name, pos));
+                        }
+                    }
+                }
                 return Ok(());
             }
             ReplayStep::Frame(tick) => {
+                let before = positions_log.as_ref().map(|_| pending_input());
                 advance(ctrl);
+                if let Some(log) = &mut positions_log {
+                    log.frame(tick, before.unwrap());
+                }
                 frames = tick;
                 return Ok(());
             }
-            ReplayStep::Boundary => {}
+            ReplayStep::Boundary => {
+                if let Some(log) = &mut positions_log {
+                    if matches!(
+                        route[index],
+                        routes::Key::Frames(_) | routes::Key::WaitAt(_, _)
+                    ) {
+                        log.input(index, false, frames);
+                    }
+                }
+                index += 1;
+            }
         }
         if let Some(f) = trace.as_mut() {
             let q = W + layout::INPUT_QUEUE;
@@ -163,6 +239,17 @@ unsafe fn replay(
         std::process::exit(2);
     }
     let elapsed = start.elapsed().as_nanos();
+    if let (Some(log), Some(path)) = (positions_log, positions) {
+        let result = serde_json::json!({"version":1, "start":log.start,"end":[frames,overworld::player_position()],
+            "points":log.points,"operations":log.operations,"visits":log.visits});
+        fs::write(path, result.to_string()).unwrap_or_else(|e| {
+            eprintln!("--positions {}: {e}", path.display());
+            std::process::exit(2)
+        });
+    }
+    if let Some(p) = save {
+        retail_save::save(key, p).unwrap_or_else(|e| save_error("--save", e));
+    }
     if let Some(path) = trace_path {
         trace.as_mut().unwrap().flush().unwrap();
         let ranges = ranges.iter().chain(tail.iter()).collect::<Vec<_>>();
@@ -171,10 +258,17 @@ unsafe fn replay(
         sidecar.push(".json");
         fs::write(sidecar, layout.to_string()).unwrap();
     }
-    let mut result = serde_json::json!({"frames":frames,"won":won(),"target_level":target_level(),"replay_ns":elapsed as u64});
-    overworld::report(&mut result, false);
+    let mut result = serde_json::json!({"frames":frames,"won":won(),"replay_ns":elapsed as u64});
+    if let Some(level) = target_level() {
+        result["target_level"] = level.into();
+    }
+    door_arrival::report(&mut result);
+    overworld::report(&mut result, true);
     if let Some(radius) = _radius {
         result["map_state"] = overworld::inspect(radius);
+    }
+    if heap_stats {
+        result["heap"] = heap::report();
     }
     if state {
         result["state"] = state::snapshot(key, frames);
@@ -187,12 +281,13 @@ fn emit_render_data(
     route: &[routes::Key],
     mode: &str,
     fps: u32,
+    frame_limit: Option<u64>,
     out: &mut impl Write,
 ) -> std::io::Result<()> {
     unsafe {
         movie::enable();
         init_world(key, false);
-        movie::emit(key, route, mode, fps, |j| {
+        movie::emit(key, route, mode, fps, frame_limit, |j| {
             serde_json::to_writer(&mut *out, &j)?;
             out.write_all(b"\n")
         })
@@ -200,15 +295,15 @@ fn emit_render_data(
     .and_then(|()| out.flush())
 }
 
-fn run_render(args: cli::Render) -> render::io::Res<()> {
-    if args.instant_solve {
-        if args.level.as_deref() != Some("overworld") {
-            return Err("--instant-solve requires overworld".into());
-        }
-        overworld::enable();
-    }
+fn run_render(args: cli::Render) -> Result<(), Box<dyn std::error::Error>> {
     if args.version {
+        #[cfg(target_os = "macos")]
         println!("{}", render::io::source());
+        #[cfg(target_os = "linux")]
+        println!(
+            "{}",
+            serde_json::json!({"backend":"headless", "game_build":env!("STAR_GAME_BUILD"), "source_sha256":env!("STAR_SOURCE_SHA256")})
+        );
         return Ok(());
     }
     if let Some(mode) = args.stream_mode() {
@@ -224,6 +319,7 @@ fn run_render(args: cli::Render) -> render::io::Res<()> {
             &route,
             mode,
             args.fps.unwrap_or(cli::DEFAULT_FPS),
+            args.movie_frame_limit,
             &mut out,
         );
         if let Err(e) = result {
@@ -233,5 +329,8 @@ fn run_render(args: cli::Render) -> render::io::Res<()> {
         }
         return Ok(());
     }
-    render::run(args)
+    #[cfg(target_os = "macos")]
+    return render::run(args);
+    #[cfg(target_os = "linux")]
+    Err("视频和截图导出需要 macOS；Linux 支持 --render-stream 和 --render-keys".into())
 }

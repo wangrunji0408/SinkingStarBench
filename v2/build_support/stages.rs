@@ -76,13 +76,15 @@ pub fn install(
                 )
             }
         };
-        assert!(patch
-            .insert(end, (n, format!("jmp Lexit{end:x}")))
-            .is_none());
+        assert!(
+            patch
+                .insert(end, (n, format!("jmp Lexit{end:x}")))
+                .is_none()
+        );
         labels.insert(end + n);
         writeln!(code,"Lexit{end:x}:\npushfq\ncmpl ${start}, Lstage(%rip)\njne Lpass{end:x}\npopfq\njmp Lreturn\nLpass{end:x}:\npopfq\n{ins}\njmp Lpc{:x}",end+n).unwrap();
     }
     for g in globals {
-        writeln!(code, ".set Lg{g:x}, _game_data+{}", g - pe.rdata.start).unwrap();
+        writeln!(code, ".set Lg{g:x}, Ldata+{}", g - pe.rdata.start).unwrap();
     }
 }

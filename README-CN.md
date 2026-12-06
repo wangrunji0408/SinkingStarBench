@@ -4,9 +4,9 @@
 
 基于推箱子式解谜游戏《沉星之序》（[Order of the Sinking Star](https://www.orderofthesinkingstar.com/)）的 LLM coding agent 评测。给 agent 一个二进制文件和一个空目录，要求在**不逆向二进制**的前提下通关——所有规则只能通过把路线喂给命令行游戏引擎、再读回公开状态来推断。
 
-Agent 从 `intro` 起步，进入大地图，靠进关按 `V` 收集密钥，然后在 **3 小时窗口**内尽可能多地解题。排名规则是**先比通关数，再比总帧数**。二进制内置 **900 多个关卡**——完整游戏有 1000 多个手工谜题，凡是从大地图能走到的关卡都可解。
+Agent 从 `intro` 起步，进入大地图，靠进关按 `V` 收集密钥，然后在新版的 **24 小时**内尽可能多地解题。下表中的历史跑次使用 3 小时限时。排名规则是**先比通关数，再比总帧数**。二进制内置 **900 多个关卡**——完整游戏有 1000 多个手工谜题，凡是从大地图能走到的关卡都可解。
 
-所有跑次共用同一个二进制（源码在 [`v2/`](v2/README.md)，其中也通过 Git LFS 提交了构建好的 `sinking-star-challenge`），差别只在于用什么 harness 驱动。该二进制运行时不需要安装游戏。
+最近一次公布的基准测试（Gemini 4 Neon，2026-11-26）使用 [20261126 macOS 挑战版](v2/release/20261126/macos/sinking-star)，由 Git LFS 保存。前四次测试使用更早的构建；下表保留这些历史成绩。
 
 ## 结果
 
@@ -50,13 +50,7 @@ Agent 从 `intro` 起步，进入大地图，靠进关按 `V` 收集密钥，然
 
 ## 复现
 
-```sh
-cd v2
-cargo build --locked --profile challenge --bin sinking-star-challenge
-cp target/x86_64-apple-darwin/challenge/sinking-star-challenge .
-```
-
-macOS + Apple Silicon（Rosetta 2），构建期需要 Windows Steam 版游戏文件。计分、密钥与回放格式见 [`v2/README.md`](v2/README.md)。
+复现最近一次公布的跑次，请使用 [20261126 macOS 版](v2/release/20261126/macos/sinking-star)。新跑次使用 20261206 版：[Linux x86_64](v2/release/20261206/linux/sinking-star) 或 [macOS x86_64](v2/release/20261206/macos/sinking-star)（Apple Silicon 需 Rosetta 2）。运行时无需安装游戏；参见[构建、回放和计分说明](v2/README.md)。
 
 ## 说明
 

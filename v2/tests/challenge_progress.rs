@@ -6,18 +6,21 @@ use std::{
     process::{Command, Stdio},
 };
 
-const INTRO: &[u8] = include_bytes!("../solutions/intro.txt");
-const OVERWORLD: &[u8] = include_bytes!("../solutions/overworld.txt");
+const INTRO: &[u8] = include_bytes!("../solutions/std/intro.txt");
+const OVERWORLD: &[u8] = include_bytes!("../solutions/std/overworld.txt");
+const FIRST_HEROES: &[u8] =
+    include_bytes!("fixtures/overworld/fixtures/first-three-heroes.moves");
+const END3_PROLOGUE: &[u8] = include_bytes!("fixtures/overworld/end3-prologue.moves");
 
 fn map_through_entry(n: usize) -> &'static [u8] {
-    let last = OVERWORLD
+    let last = FIRST_HEROES
         .iter()
         .enumerate()
         .filter(|&(_, &op)| op == b'V')
         .nth(n - 1)
         .unwrap()
         .0;
-    &OVERWORLD[..=last]
+    &FIRST_HEROES[..=last]
 }
 
 fn with_key(key: &str, route: &[u8]) -> Vec<u8> {
@@ -40,8 +43,13 @@ impl Drop for Scratch {
 }
 
 fn replay(level: &str, route: &[u8], key: Option<&str>) -> (bool, Value) {
+    replay_with(level, route, key, &[])
+}
+
+fn replay_with(level: &str, route: &[u8], key: Option<&str>, options: &[&str]) -> (bool, Value) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_sinking-star-challenge"))
         .args(["replay", level])
+        .args(options)
         .args(key.into_iter().flat_map(|key| ["--key", key]))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -109,10 +117,80 @@ fn final_state_waits_for_moves_and_t_adds_frames_afterward() {
 }
 
 #[test]
+fn startup_uses_the_release_name_and_rules() {
+    let output = Command::new(env!("CARGO_BIN_EXE_sinking-star-challenge"))
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let help = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(help.lines().next(), Some("欢迎参加沉星之序挑战赛！"));
+    assert!(help.contains("你有 24 小时。"));
+    assert!(
+        help.lines()
+            .any(|line| line.starts_with("Usage: sinking-star "))
+    );
+    assert!(!help.contains("sinking-star-challenge"));
+}
+
+#[test]
+fn story_door_uses_the_overworld_key_from_the_same_flag() {
+    let key = overworld_key();
+    let dir = Scratch::new("door-key");
+    let route = dir.0.join("overworld.txt");
+    fs::write(&route, b"").unwrap();
+    let options = ["--from-overworld-door", route.to_str().unwrap()];
+    let (ok, error) = replay_with("intro", b"", Some("wrong"), &options);
+    assert!(!ok);
+    assert_eq!(
+        error["error"],
+        "overworld door: invalid key for level \"overworld\""
+    );
+    let (ok, error) = replay_with("intro", b"", Some(&key), &options);
+    assert!(!ok);
+    assert_eq!(
+        error["error"],
+        "source route has not triggered transition to intro"
+    );
+}
+
+#[test]
 fn intro_state_places_water_in_world_coordinates() {
     let (ok, intro) = replay("intro", b"", None);
     assert!(ok);
-    assert!(intro.get("target_level_key").is_none());
+    assert_eq!(intro["level_keys"], serde_json::json!({}));
+    assert!(intro.get("target_level").is_none());
+    let state = &intro["state"];
+    for fields in state["entity_defaults"]
+        .as_object()
+        .unwrap()
+        .values()
+        .chain(
+            state["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| &e["fields"]),
+        )
+    {
+        for name in fields.as_object().unwrap().keys() {
+            assert!(
+                ![
+                    "tint_color_a.",
+                    "tint_color_b.",
+                    "color_",
+                    "output_",
+                    "instance_matrix.",
+                    "entity_params.",
+                    "visual_position.",
+                    "bounding_",
+                    "xxx_deprecated_"
+                ]
+                .iter()
+                .any(|prefix| name.to_ascii_lowercase().starts_with(prefix)),
+                "rendering field in challenge output: {name}"
+            );
+        }
+    }
     let maps = intro["state"]["terrain"]["ocean_maps"].as_array().unwrap();
     let water = maps
         .iter()
@@ -128,27 +206,58 @@ fn overworld_key() -> String {
     let (ok, intro) = replay("intro", INTRO, None);
     assert!(ok);
     assert_eq!(intro["won"], true);
-    assert_eq!(intro["target_level"], "overworld");
-    intro["target_level_key"].as_str().unwrap().to_owned()
+    assert!(intro.get("target_level").is_none());
+    assert!(intro.get("target_level_key").is_none());
+    intro["level_keys"]["overworld"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 #[test]
-fn reference_routes_reach_the_map_and_report_playable_levels() {
+#[ignore = "replays the full campaign from the beginning"]
+fn reference_routes_reach_end3_and_report_level_keys() {
     let key = overworld_key();
+    let scratch = Scratch::new("end3");
+    let source = scratch.0.join("overworld.txt");
+    fs::write(&source, OVERWORLD).unwrap();
     let (ok, map) = replay("overworld", OVERWORLD, Some(&key));
     assert!(ok);
-    assert_eq!(map["frames"], 12_855);
+    assert_eq!(map["frames"], 504_155);
+    assert_eq!(map["target_level"], "intro");
+    assert_eq!(map["map_state"]["campaign_rank"], 5);
+    assert_ne!(
+        map["map_state"]["achievement_mask"].as_u64().unwrap() & (1 << 27),
+        0
+    );
     assert!(map.get("visited").is_none());
     assert!(map.get("entered_levels").is_none());
     assert!(map.get("unlocked_levels").is_none());
     let expected: Value =
-        serde_json::from_str(include_str!("../solutions/overworld.json")).unwrap();
-    assert_eq!(map["playable_levels"], expected);
+        serde_json::from_str(include_str!("../solutions/std/overworld.json")).unwrap();
+    assert!(map.get("playable_levels").is_none());
     let keys = map["level_keys"].as_object().unwrap();
     assert_eq!(keys.len(), expected.as_array().unwrap().len());
     for level in expected.as_array().unwrap() {
         assert!(keys[level.as_str().unwrap()].is_string());
     }
+    let (ok, credits) = replay_with(
+        "intro",
+        END3_PROLOGUE,
+        Some(&key),
+        &["--from-overworld-door", source.to_str().unwrap()],
+    );
+    assert!(ok);
+    assert_eq!(credits["arrival"]["target_link"], "~end3");
+    assert_eq!(credits["arrival"]["inherited_rank"], 5);
+    let queen = credits["state"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == 62914565)
+        .unwrap();
+    assert_eq!(queen["position"], serde_json::json!([45.0, 65.0, 2.0]));
+    assert_eq!(queen["active"], true);
 }
 
 #[test]
@@ -174,12 +283,12 @@ fn replay_requires_the_key_for_the_requested_level() {
     );
     assert!(ok);
     assert_eq!(before_first_v["standing_level"], "heroes1_1");
-    assert_eq!(before_first_v["playable_levels"], serde_json::json!([]));
+    assert!(before_first_v.get("playable_levels").is_none());
     assert_eq!(before_first_v["level_keys"], serde_json::json!({}));
 
     let (ok, map) = replay("overworld", first, Some(&key));
     assert!(ok);
-    assert_eq!(map["playable_levels"], serde_json::json!(["heroes1_1"]));
+    assert!(map.get("playable_levels").is_none());
     assert_eq!(map["level_keys"].as_object().unwrap().len(), 1);
     let first_key = map["level_keys"]["heroes1_1"].as_str().unwrap();
     assert!(!replay("heroes1_2_v2", b"", None).0);
@@ -189,7 +298,7 @@ fn replay_requires_the_key_for_the_requested_level() {
     assert!(ok);
     assert_eq!(map["level_keys"]["heroes1_1"], first_key);
     let key = map["level_keys"]["heroes1_2_v2"].as_str().unwrap();
-    let puzzle = include_bytes!("../solutions/heroes1_2_v2.txt");
+    let puzzle = include_bytes!("../solutions/std/heroes1_2_v2.txt");
     let file_route = with_key(key, puzzle);
     let (ok, error) = replay("heroes1_2_v2", &file_route, Some(first_key));
     assert!(!ok);
@@ -213,11 +322,11 @@ fn check_scores_intro_and_only_winning_entered_submissions() {
         ("overworld.txt", map_through_entry(1)),
         (
             "heroes1_1.txt",
-            include_bytes!("../solutions/heroes1_1.txt"),
+            include_bytes!("../solutions/std/heroes1_1.txt"),
         ),
         (
             "heroes1_2_v2.txt",
-            include_bytes!("../solutions/heroes1_2_v2.txt"),
+            include_bytes!("../solutions/std/heroes1_2_v2.txt"),
         ),
         ("heroes1_3.txt", b"invalid"),
         ("heroes1_4.txt", b"T0"),
@@ -254,7 +363,7 @@ fn check_scores_intro_and_only_winning_entered_submissions() {
         solutions.join("heroes1_1.txt"),
         with_key(
             "00000000000000000000000000000000",
-            include_bytes!("../solutions/heroes1_1.txt"),
+            include_bytes!("../solutions/std/heroes1_1.txt"),
         ),
     )
     .unwrap();
@@ -283,4 +392,21 @@ fn check_scores_intro_and_only_winning_entered_submissions() {
     assert_eq!(score["levels"]["heroes1_1"]["reason"], "not_won");
     assert_eq!(score["levels"]["heroes1_2_v2"]["won"], true);
     assert_eq!(score["levels"]["heroes1_3"]["reason"], "invalid_route");
+}
+
+#[test]
+fn challenge_verifies_both_retail_files_before_import() {
+    let dir = Scratch::new("retail");
+    let path = dir.0.to_str().unwrap();
+    assert!(replay_with("intro", b"R", None, &["--save", path]).0);
+    assert!(replay_with("intro", b"", None, &["--load", path]).0);
+    for file in ["intro.history", "Status.sokoban_status"] {
+        let p = dir.0.join(file);
+        let original = fs::read(&p).unwrap();
+        let mut changed = original.clone();
+        changed[0] ^= 1;
+        fs::write(&p, &changed).unwrap();
+        assert!(!replay_with("intro", b"", None, &["--load", path]).0);
+        fs::write(p, original).unwrap();
+    }
 }

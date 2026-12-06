@@ -2,6 +2,14 @@
 use super::*;
 use std::{cell::RefCell, collections::HashMap};
 thread_local! {static FILES:RefCell<HashMap<String,Vec<u8>>>=RefCell::default();static HANDLES:RefCell<Vec<(String,usize)>>=RefCell::default();}
+#[allow(dead_code)]
+pub fn positions() -> Vec<(String, usize)> {
+    HANDLES.with_borrow(Clone::clone)
+}
+#[allow(dead_code)]
+pub fn restore_positions(saved: &Vec<(String, usize)>) {
+    HANDLES.with_borrow_mut(|hs| hs.clone_from(saved));
+}
 pub fn assets() -> Vec<String> {
     let mut names = vec![];
     for &(key, _, _, _) in crate::assets::INDEX {
@@ -104,12 +112,19 @@ unsafe extern "win64" fn star_malloc(n: usize) -> usize {
     p + 16
 }
 #[unsafe(no_mangle)]
+unsafe extern "win64" fn star_free(old: usize) {
+    if old != 0 {
+        heap::release(old - 16);
+    }
+}
+#[unsafe(no_mangle)]
 unsafe extern "win64" fn star_calloc(n: usize, s: usize) -> usize {
     star_malloc(n.checked_mul(s).unwrap())
 }
 #[unsafe(no_mangle)]
 unsafe extern "win64" fn star_realloc(old: usize, n: usize) -> usize {
     if old != 0 && n == 0 {
+        star_free(old);
         return 0;
     }
     let p = star_malloc(n);
@@ -119,6 +134,7 @@ unsafe extern "win64" fn star_realloc(old: usize, n: usize) -> usize {
             p as *mut u8,
             n.min(get::<usize>(old - 16)),
         );
+        star_free(old);
     }
     p
 }
@@ -131,4 +147,26 @@ unsafe extern "win64" fn star_QueryPerformanceCounter(p: usize) -> usize {
 unsafe extern "win64" fn star_QueryPerformanceFrequency(p: usize) -> usize {
     put(p, 1000000u64);
     1
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "win64" fn star_GetSystemTimePreciseAsFileTime(out: usize) {
+    let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    put(out, 116444736000000000u64 + (unix.as_nanos() / 100) as u64);
+}
+
+pub fn mount_status(bytes: Vec<u8>) {
+    FILES.with_borrow_mut(|files| files.insert("Status.sokoban_status".into(), bytes));
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "win64" fn star_SetFilePointerEx(h: usize, offset: i64, out: usize, whence: u32) -> i32 {
+    handle(h, |bytes, pos| {
+        let base = match whence { 0 => 0, 1 => *pos, 2 => bytes.len(), _ => return 0 };
+        let Some(next) = base.checked_add_signed(offset as isize) else { return 0 };
+        if next > bytes.len() {return 0}
+        *pos = next;
+        if out != 0 {put(out,next)}
+        1
+    })
 }

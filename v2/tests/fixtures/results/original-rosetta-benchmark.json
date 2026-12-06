@@ -1,0 +1,229 @@
+{
+  "host": "macOS-27.2.1-arm64-arm-64bit",
+  "cpu": "Apple M1 Pro",
+  "sha256": "69ddb71fb6768a097f9bff204201f3a9ce960f1a325f5ed3a5c9160dc64a6ae8",
+  "samples": 5,
+  "timing": "replay only, fresh world per sample; excludes launch, snapshot, initialization and comparison",
+  "levels": {
+    "heroes1_1": {
+      "solution": {
+        "frames": 340,
+        "win": true,
+        "trace_bytes": 199092,
+        "trace_sha256": "f4746df604f708fcc798d2cc982af5989f00a4400ed4340c4474465a0f8d10a0"
+      },
+      "idle": {
+        "frames": 340,
+        "win": false,
+        "trace_bytes": 5521,
+        "trace_sha256": "762009b7a0cc6e0cfe0c372ce2e2758628515eb8840f986a4a9161742c8260c8"
+      },
+      "full_frame": true,
+      "ops": 36,
+      "samples_ms": {
+        "rosetta": [
+          27.101125,
+          25.200583,
+          25.229,
+          25.043542,
+          24.974708
+        ],
+        "unicorn": [
+          69.838333,
+          67.878292,
+          66.11525,
+          80.365958,
+          67.829834
+        ]
+      },
+      "median_ms": {
+        "rosetta": 25.200583,
+        "unicorn": 67.878292
+      },
+      "speedup": 2.693520701485358,
+      "build_seconds": 2.5775966660585254,
+      "executable_bytes": 131861304,
+      "whole_run_ms": {
+        "rosetta": [
+          62.439083,
+          63.964375,
+          61.595333,
+          65.190958,
+          63.839833
+        ],
+        "unicorn": [
+          335.302958,
+          331.315,
+          302.768916,
+          304.285583,
+          298.706416
+        ]
+      }
+    },
+    "limited_offsets": {
+      "solution": {
+        "frames": 460,
+        "win": true,
+        "trace_bytes": 573424,
+        "trace_sha256": "ba1062f995475d12e8fce9e30c71012d6f504c384231aae782f7184221352982"
+      },
+      "idle": {
+        "frames": 460,
+        "win": false,
+        "trace_bytes": 11937,
+        "trace_sha256": "06c8e8ce6a0110a06c1725335c2cf070e646449fa5d94ff21e427d08b1a93ec9"
+      },
+      "full_frame": true,
+      "ops": 48,
+      "samples_ms": {
+        "rosetta": [
+          34.871917,
+          34.567417,
+          51.565459,
+          34.601084,
+          34.812291
+        ],
+        "unicorn": [
+          143.820833,
+          151.442375,
+          148.172542,
+          141.664458,
+          143.041833
+        ]
+      },
+      "median_ms": {
+        "rosetta": 34.812291,
+        "unicorn": 143.820833
+      },
+      "speedup": 4.131323416778287,
+      "build_seconds": 2.670988666010089,
+      "executable_bytes": 131980088,
+      "whole_run_ms": {
+        "rosetta": [
+          72.268209,
+          71.410917,
+          87.775042,
+          74.25525,
+          70.892208
+        ],
+        "unicorn": [
+          441.867958,
+          431.791916,
+          446.89125,
+          418.171833,
+          424.881834
+        ]
+      }
+    },
+    "mountain_music": {
+      "solution": {
+        "frames": 790,
+        "win": true,
+        "trace_bytes": 667953,
+        "trace_sha256": "80611f319ccb39219aa562189e3c871010f4b7d635429265e348be24cfbd816e"
+      },
+      "idle": {
+        "frames": 790,
+        "win": false,
+        "trace_bytes": 8237,
+        "trace_sha256": "36a0a6714085b10e62c2ee7564162a14ceedbc95363a098f1951cfa03d58f634"
+      },
+      "full_frame": false,
+      "ops": 81,
+      "samples_ms": {
+        "rosetta": [
+          33.768458,
+          34.553834,
+          33.31075,
+          33.667125,
+          34.968458
+        ],
+        "unicorn": [
+          130.732125,
+          130.105875,
+          131.415791,
+          124.086125,
+          124.984083
+        ]
+      },
+      "median_ms": {
+        "rosetta": 33.768458,
+        "unicorn": 130.105875
+      },
+      "speedup": 3.852881733598851,
+      "build_seconds": 2.763419499970041,
+      "executable_bytes": 132995896,
+      "whole_run_ms": {
+        "rosetta": [
+          70.507667,
+          72.988625,
+          69.036167,
+          74.734625,
+          72.190583
+        ],
+        "unicorn": [
+          371.995084,
+          386.798458,
+          395.173667,
+          398.225708,
+          372.292709
+        ]
+      }
+    },
+    "cleric_fly_intro3_v2": {
+      "solution": {
+        "frames": 1360,
+        "win": true,
+        "trace_bytes": 684802,
+        "trace_sha256": "24a177952dc47d199a650e57d6a48996f012cc29668e7b134cc66a994d36ded4"
+      },
+      "idle": {
+        "frames": 1360,
+        "win": false,
+        "trace_bytes": 4953,
+        "trace_sha256": "41eeb171688d4a22c97176c8f212240dba69828f8af4cc6d5426c569331187b4"
+      },
+      "full_frame": false,
+      "ops": 138,
+      "samples_ms": {
+        "rosetta": [
+          32.98375,
+          36.99375,
+          38.755666,
+          34.1525,
+          34.831
+        ],
+        "unicorn": [
+          297.996042,
+          274.528667,
+          283.652291,
+          304.217292,
+          399.306791
+        ]
+      },
+      "median_ms": {
+        "rosetta": 34.831,
+        "unicorn": 297.996042
+      },
+      "speedup": 8.555483391231947,
+      "build_seconds": 2.5964393329340965,
+      "executable_bytes": 131873592,
+      "whole_run_ms": {
+        "rosetta": [
+          71.337583,
+          78.518,
+          94.630292,
+          73.955416,
+          74.307791
+        ],
+        "unicorn": [
+          568.114833,
+          546.203791,
+          561.347834,
+          575.245708,
+          667.839791
+        ]
+      }
+    }
+  }
+}

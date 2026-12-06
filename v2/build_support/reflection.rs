@@ -192,6 +192,32 @@ fn index(r: &R, pe: &super::pe::Pe, wanted: impl Fn(&str) -> bool) -> BTreeMap<S
     }
     named
 }
+// A runtime spawn need not have an authored instance in any scene. Include
+// every reflected struct whose first field is the common Entity at offset zero.
+pub fn runtime_visual_layout(pe: &super::pe::Pe, authored: &J) -> Map<String, J> {
+    let r = R(&pe.image, pe.base);
+    let named = index(&r, pe, |_| true);
+    let entity = pe.base + named["Entity"];
+    let mut extra = Map::new();
+    for (name, addr) in named {
+        if authored.get(&name).is_some() || !(1..=2048).contains(&r.q(addr + 64)) {
+            continue;
+        }
+        let Some(first) = r.q(addr + 72).checked_sub(pe.base) else {
+            continue;
+        };
+        if first > pe.image.len() - 64 || r.q(first + 16) != entity || r.q(first + 24) != 0 {
+            continue;
+        }
+        let mut fields = Map::new();
+        r.flat(addr, 0, "", &mut vec![], &mut fields);
+        extra.insert(
+            name,
+            json!({"address":pe.base+addr,"size":r.q(addr+8),"fields":fields}),
+        );
+    }
+    extra
+}
 pub fn mesh_fields(pe: &super::pe::Pe) -> [u16; 5] {
     let r = R(&pe.image, pe.base);
     let types = index(&r, pe, |s| matches!(s, "Entity" | "Group" | "Spawner"));
@@ -323,12 +349,18 @@ const HOST_FIELDS: &[(&str, &str, &str, usize)] = &[
     ("GRAPH", "Entity", "animation_graph", 8),
     ("MESH", "Entity", "undoable_data.mesh", 8),
     ("PHASE_FLAGS", "Level_State", "misc_flags", 4),
+    ("EGG_CHARGES", "Egg", "egg_charges", 8),
+    ("EGG_PLAYED_BARK", "Egg", "played_bark", 1),
+    ("JUDGE_CODE", "Judge", "code", 16),
+    ("JUDGE_STAGE", "Judge", "state_int0", 8),
+    ("JUDGE_TIMER", "Judge", "timer", 4),
     ("MOVE_TRANSACTION_FLAGS", "Move_Transaction", "flags", 4),
     ("WALL_SLOTS", "Wall_Set", "wall_data.bits.slots", 16),
     ("WALL_COUNT", "Wall_Set", "wall_data.bits.count", 8),
     ("OCEAN_VALUES", "Ocean_Map", "ocean_values", 16),
     ("GRID_X", "Settings", "grid.squares_x", 8),
     ("GRID_Y", "Settings", "grid.squares_y", 8),
+    ("GRID_WRAPPING", "Settings", "grid.wrapping", 1),
     ("GRID_CORNER", "Settings", "grid.corner", 12),
     ("MESH_LOADED", "Triangle_Mesh", "resource.loaded", 1),
     ("MESH_DATA", "Triangle_Mesh", "data", 8),

@@ -36,7 +36,7 @@ fn custom_fps_keeps_the_final_frame_between_samples() {
     for (fps, frames) in [("20", 44), ("1", 4)] {
         let rows = timeline_with_options(
             "heroes1_1",
-            include_bytes!("../solutions/heroes1_1.txt"),
+            include_bytes!("../solutions/std/heroes1_1.txt"),
             &["--fps", fps],
         );
         let end = rows.last().unwrap();
@@ -64,13 +64,13 @@ fn victory_tail_ends_when_the_scheduler_unblocks() {
     for (level, keys, win_tick, settled_tick) in [
         (
             "heroes1_1",
-            include_bytes!("../solutions/heroes1_1.txt").as_slice(),
+            include_bytes!("../solutions/std/heroes1_1.txt").as_slice(),
             106,
             127,
         ),
         (
             "heroes2_2b",
-            include_bytes!("../solutions/heroes2_2b.txt").as_slice(),
+            include_bytes!("../solutions/std/heroes2_2b.txt").as_slice(),
             133,
             152,
         ),
@@ -95,7 +95,7 @@ fn victory_tail_ends_when_the_scheduler_unblocks() {
 
 #[test]
 fn first_level_reaches_the_exit_after_victory() {
-    let rows = timeline("heroes1_1", include_bytes!("../solutions/heroes1_1.txt"));
+    let rows = timeline("heroes1_1", include_bytes!("../solutions/std/heroes1_1.txt"));
     let hero = rows[0]["initial"]["entities"]
         .as_array()
         .unwrap()
@@ -141,7 +141,7 @@ fn unfinished_route_completes_pending_movement_before_extra_wait() {
 fn named_exit_stops_at_transition_without_a_victory_tail() {
     let rows = stream(
         "intro",
-        include_bytes!("../solutions/intro.txt"),
+        include_bytes!("../solutions/std/intro.txt"),
         "--movie-keys",
         &[],
     );
@@ -156,7 +156,7 @@ fn named_exit_stops_at_transition_without_a_victory_tail() {
 fn replay_samples_dynamically_spawned_water_effects() {
     let rows = timeline(
         "lily_pull_intro",
-        include_bytes!("../solutions/lily_pull_intro.txt"),
+        include_bytes!("../solutions/std/lily_pull_intro.txt"),
     );
     assert!(
         rows.iter()
@@ -167,6 +167,60 @@ fn replay_samples_dynamically_spawned_water_effects() {
     let end = rows.last().unwrap();
     assert_eq!(end["won"], true);
     assert_eq!(end["frames"], rows.len() - 2);
+}
+
+#[test]
+fn wand_push_particles_use_the_frame_clock() {
+    let rows = timeline_with_options("thief_wand", b"RURRDRLUXT20", &["--fps", "60"]);
+    let row = rows
+        .iter()
+        .find(|row| {
+            row["visualEvents"]
+                .as_array()
+                .is_some_and(|events| events.iter().any(|e| e["name"] == "WandSuccess"))
+        })
+        .expect("a successful wand push");
+    let push = row["visualEvents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["name"] == "WandSuccess")
+        .unwrap();
+    assert_eq!(push["time"], row["gameSeconds"]);
+}
+
+#[test]
+fn cloned_goblin_has_attack_and_non_looping_death_poses() {
+    let rows = timeline_with_options(
+        "clone_goblin",
+        include_bytes!("../solutions/std/clone_goblin.txt"),
+        &["--fps", "20"],
+    );
+    let clone = rows[1..]
+        .iter()
+        .filter_map(|f| f["changes"].as_array())
+        .flatten()
+        .find(|e| {
+            e["type"] == "Monster"
+                && !rows[0]["initial"]["entities"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|original| original["id"] == e["id"])
+        })
+        .expect("the route spawns a goblin clone")["id"]
+        .as_u64()
+        .unwrap()
+        .to_string();
+    let attack = rows
+        .iter()
+        .position(|f| f["tags"][&clone] == "attack")
+        .expect("the clone swings");
+    let death = rows[attack + 1..]
+        .iter()
+        .find(|f| f["tags"][&clone] == "death_standard")
+        .expect("the clone falls");
+    assert_eq!(death["animationNodes"][&clone]["loop"], false);
 }
 
 #[test]
@@ -197,6 +251,40 @@ fn overworld_render_initializes_and_advances() {
 }
 
 #[test]
+fn bounded_overworld_traces_keep_the_prefix_and_stop_inside_a_wait() {
+    let full = b"T6ST4";
+    let long = b"T6ST1200";
+    let fps = ["--fps", "20"];
+    let options = ["--fps", "20", "--movie-frame-limit", "3"];
+    let full_movie = timeline_with_options("overworld", full, &fps);
+    let clip = timeline_with_options("overworld", long, &options);
+    assert_eq!(clip[..4], full_movie[..4]); // header and frames at ticks 0, 3, 6
+    let end = &clip[4];
+    assert_eq!(end["end"], true);
+    assert_eq!(end["truncated"], true);
+    assert_eq!(end["frames"], 3);
+    assert_eq!(end["ticks"], 8);
+
+    let keys = &stream("overworld", long, "--movie-keys", &options)[0];
+    assert_eq!(keys["keys"], serde_json::json!([[6, ["shift:down"]]]));
+    for key in ["ticks", "render_ticks", "frames", "truncated", "visited"] {
+        assert_eq!(keys[key], end[key], "{key}");
+    }
+
+    // The fifth frame is the final off-grid sample at tick 10. A limit at
+    // the natural end still reports a complete source.
+    let exact = timeline_with_options(
+        "overworld",
+        full,
+        &["--fps", "20", "--movie-frame-limit", "5"],
+    );
+    assert_eq!(exact[..6], full_movie[..6]);
+    assert_eq!(exact[6]["end"], true);
+    assert_eq!(exact[6]["frames"], 5);
+    assert_eq!(exact[6]["truncated"], false);
+}
+
+#[test]
 fn screenshot_stream_preserves_initial_effects_and_all_movie_samples() {
     let movie = timeline("heroes1_1", b"RT4");
     let image = stream("heroes1_1", b"RT4", "--movie-image-stream", &[]);
@@ -211,7 +299,7 @@ fn screenshot_stream_preserves_initial_effects_and_all_movie_samples() {
 #[test]
 fn completing_an_overworld_entry_updates_its_tint_and_removes_only_its_thawed_ice() {
     let moves = b"SUT12UT12UT12UT12UT12RT12RT12UT12UT12UT12UT12UT12UT12LT12LT9VT3UT6VT6UT6VT6UT6V";
-    let rows = timeline_with_options("overworld", moves, &["--instant-solve", "--fps", "1"]);
+    let rows = timeline_with_options("overworld", moves, &["--fps", "1"]);
     let states = |uid: u64| {
         rows.iter()
             .filter_map(|r| r["changes"].as_array())

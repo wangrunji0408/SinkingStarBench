@@ -1,6 +1,8 @@
 // r68307 replay only. Game instructions are linked read/execute, never mapped by the runner.
 mod assets;
 
+mod door_arrival;
+mod heap;
 mod init;
 mod layout {
     include!(concat!(::std::env!("OUT_DIR"), "/layout.rs"));
@@ -31,6 +33,10 @@ fn has_scene(level: &str) -> bool {
 unsafe fn init_world(key: &str, capture_ranges: bool) -> (usize, Vec<(usize, usize)>) {
     let (level, ranges, view) = init::world(key, capture_ranges);
     assert!(VIEW.set(view).is_ok());
+    // Raw reference traces include exact guest addresses and the legacy cursor.
+    if !capture_ranges {
+        heap::start(key == "overworld");
+    }
     (level, ranges)
 }
 
@@ -48,6 +54,7 @@ type Stage = unsafe extern "C" fn();
 unsafe extern "C" {
     static base_world: *mut u8;
     static base_heap: *mut u8;
+    static heap_end: usize;
     static base_data: *mut u8;
     static guest_cursor: *mut usize;
     static guest_registers: *mut u64;
@@ -66,6 +73,10 @@ unsafe fn put<T>(a: usize, v: T) {
 }
 unsafe fn reg(i: usize, v: u64) {
     guest_registers.add(i).write(v);
+}
+unsafe fn reg_f32(i: usize, v: f32) {
+    // The saved XMM registers follow the 16 eight-byte integer slots.
+    reg(16 + i * 2, v.to_bits().into());
 }
 unsafe fn phase() -> bool {
     // Group resets can replace the Level_State entity. Follow the same
@@ -92,14 +103,75 @@ unsafe fn won() -> bool {
 unsafe fn finished() -> bool {
     get::<u8>(W + layout::TRANSITION) == 2 && !phase()
 }
+
+unsafe fn complete_egg_hatch() {
+    let eggs = W + layout::EGGS;
+    let count = get::<usize>(eggs);
+    if count == 0 || get::<u8>(layout::PHASE_MODE) >= 2 || finished() {
+        return;
+    }
+    let data = get::<usize>(eggs + 8);
+    if (0..count).any(|i| {
+        let egg = get::<usize>(data + 8 * i);
+        get::<u8>(egg + layout::EGG_PLAYED_BARK) != 0
+            && get::<usize>(egg + layout::EGG_CHARGES) == 1
+    }) {
+        // The beam evaluator starts the hatch cutscene when it sets played_bark.
+        // Replay has no cutscene player, so run the egg_hatch event's original
+        // gameplay transition with its three-second delay (XMM2).
+        reg_f32(2, 3.0);
+        init::call(layout::STORY_VICTORY, &[layout::GAME_CONTEXT, W], &[]);
+    }
+}
+
+unsafe fn antipode_judge() -> Option<usize> {
+    let judges = W + layout::JUDGES;
+    if get::<usize>(judges) != 1 {
+        return None;
+    }
+    let judge = get::<usize>(get::<usize>(judges + 8));
+    let [len, code] = get::<[usize; 2]>(judge + layout::JUDGE_CODE);
+    (len == 4 && get::<[u8; 4]>(code) == *b"end1").then_some(judge)
+}
+
+unsafe fn advance_antipode(previous_stage: u64, dt: f32) {
+    let Some(judge) = antipode_judge() else {
+        return;
+    };
+    if get::<u64>(judge + layout::JUDGE_STAGE) > previous_stage {
+        // The Antipode's unfreeze dialogue normally refreshes the hub's ice.
+        // Only do so after the original Judge advances to a new set of trials.
+        reg_f32(2, 0.5);
+        init::call(layout::REFRESH_UNLOCKS, &[layout::GAME_CONTEXT, W], &[]);
+    }
+    let timer = judge + layout::JUDGE_TIMER;
+    let remaining = get::<f32>(timer);
+    if remaining >= 0.0 {
+        // The retail frame decrements this timer in its presentation update.
+        // The Judge still checks the actual trial flags before advancing.
+        init::call(layout::INVALIDATE_JUDGE_DIALOGUE, &[W], &[]);
+        let remaining = remaining - dt;
+        put(timer, if remaining <= 0.0 { -1.0 } else { remaining });
+    }
+}
+
+// r68307 HoldForFastTime (0x140268a3e): the native clock multiplies
+// simulation dt by four. Holding both rates restores normal speed.
+unsafe fn clock_quarters(ctrl: bool) -> u32 {
+    match (get::<u8>(layout::FAST_KEY) != 0, ctrl) {
+        (true, false) => 16,
+        (false, true) => 1,
+        _ => 4,
+    }
+}
 unsafe fn advance(ctrl: bool) {
-    let dt = if ctrl { 0.25 } else { 1. } / 60.;
+    let trial_stage = antipode_judge().map_or(0, |judge| get::<u64>(judge + layout::JUDGE_STAGE));
+    let dt = clock_quarters(ctrl) as f32 / 240.;
     put(layout::GAME_DT, dt as f32);
     put(layout::FRAME_DT, 1f32 / 60.);
     if phase() && matches!(get::<u8>(layout::PHASE_MODE), 3 | 5 | 6) {
         reg(5, W as u64);
         run_phase1();
-        put(0x2e0070, W);
         run_phase2();
     }
     reg(2, 0x100000);
@@ -107,7 +179,10 @@ unsafe fn advance(ctrl: bool) {
     run_prepare();
     reg(5, W as u64);
     run_schedule();
+    complete_egg_hatch();
+    advance_antipode(trial_stage, dt);
     overworld::advance(dt);
+    heap::finish_frame();
 }
 
 // Only uncommitted moves involving a controllable Guy block the route.
@@ -158,10 +233,12 @@ enum ReplayStep {
     Boundary,
 }
 
-// Keep replay, scoring and rendering at the same input boundaries. Contiguous
-// keys can fill the game's queue; T and end of input wait for it to drain.
-unsafe fn play_route(
+// A branch is an input boundary, not necessarily an idle game. Only a
+// complete candidate should drain the queue before its result is inspected.
+unsafe fn play_segment(
     route: &[routes::Key],
+    ticks: &mut u32,
+    drain: bool,
     mut step: impl FnMut(ReplayStep) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     use ReplayStep::*;
@@ -202,23 +279,48 @@ unsafe fn play_route(
         Ok(())
     }
 
-    let mut ticks = 0u32;
     for (index, &key) in route.iter().enumerate() {
         if finished() {
             return Ok(());
         }
         match key {
             Key::Frames(n) => {
-                settle(&mut ticks, &mut step)?;
+                settle(ticks, &mut step)?;
                 for _ in 0..n {
                     if finished() {
                         break;
                     }
-                    frame(&mut ticks, &mut step)?;
+                    frame(ticks, &mut step)?;
+                }
+            }
+            Key::WaitAt(id, target) => {
+                settle(ticks, &mut step)?;
+                let start = *ticks;
+                let mut slot = 0;
+                while !finished() {
+                    // Undo and scene updates can replace or reorder the live entity table.
+                    let table = get::<usize>(W + 0x378);
+                    let count = get::<usize>(W + 0x370);
+                    let entity = |i| get::<usize>(table + 8 * i);
+                    let matches = |i| get::<u32>(entity(i) + layout::UID) == id;
+                    if slot >= count || !matches(slot) {
+                        slot = (0..count).find(|&i| matches(i)).ok_or_else(|| {
+                            Error::other(format!("W: missing entity {id} at frame {ticks}"))
+                        })?;
+                    }
+                    if get::<[f32; 3]>(entity(slot)) == target.map(f32::from) {
+                        break;
+                    }
+                    if *ticks - start == 36_000 {
+                        return Err(Error::other(format!(
+                            "W: entity {id} did not reach {target:?} in 36000 frames (frame {ticks})"
+                        )));
+                    }
+                    frame(ticks, &mut step)?;
                 }
             }
             Key::Take if overworld::enabled() => {
-                settle(&mut ticks, &mut step)?;
+                settle(ticks, &mut step)?;
                 if !finished() {
                     step(Input(index, key))?;
                 }
@@ -227,7 +329,10 @@ unsafe fn play_route(
         }
         step(Boundary)?;
     }
-    settle(&mut ticks, &mut step)
+    if drain {
+        settle(ticks, &mut step)?;
+    }
+    Ok(())
 }
 
 fn movement_direction(d: u8) -> [i8; 2] {
@@ -238,7 +343,11 @@ fn movement_direction(d: u8) -> [i8; 2] {
 unsafe fn op(key: routes::Key, ctrl: &mut bool) -> bool {
     use routes::Key::*;
     let (kind, x, y): (u8, f32, f32) = match key {
-        Frames(_) => unreachable!("frame waits are handled by play_route"),
+        Frames(_) | WaitAt(_, _) => unreachable!("frame waits are handled by play_route"),
+        Fast(down) => {
+            put(layout::FAST_KEY, u8::from(down && (!overworld::enabled() || overworld::speed_unlocked())));
+            return false;
+        }
         Run(down) => {
             put(layout::RUN_KEY, down as u8);
             return false;
@@ -282,14 +391,11 @@ unsafe fn op(key: routes::Key, ctrl: &mut bool) -> bool {
     assert!(n <= cap);
     if n == cap {
         let cap = 16.max(cap * 2);
-        let dest = *guest_cursor;
-        let bytes = (cap * 28 + 15) & !15;
-        assert!(dest + bytes <= 0x40000000);
-        std::ptr::write_bytes(dest as *mut u8, 0, bytes);
+        let dest = alloc(cap * 28);
         if n != 0 {
             std::ptr::copy_nonoverlapping(p as *const u8, dest as *mut u8, n * 28);
         }
-        *guest_cursor += bytes;
+        heap::release(p);
         p = dest;
         put(q + 8, p);
         put(q + 16, cap);

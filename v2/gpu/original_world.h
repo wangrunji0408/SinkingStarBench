@@ -4,6 +4,9 @@
 #include "original_effects.h"
 struct OriginalWorld {
  OriginalEffects effects;
+ static bool isMirror(const uint8_t* entity){
+  return *(const uint64_t*)(entity+0x108)==0x1406a7878ull;
+ }
  // Topology changes create a new worker. Entity addresses stay valid between draws.
  std::unordered_map<uint32_t,uint8_t*> byId;
  struct SnapshotRow {uint32_t id;float values[18];};
@@ -86,33 +89,28 @@ struct OriginalWorld {
    volume[0x20]=e[0x377];volume[0x21]=e[0x376];
   }
  }
- double fogClock=-1;
- // Resolve the active floor before camera, sky, fog and beam preparation.
- void selectCamera(OriginalRuntime&r,Bytes&ctx){
-  auto w=storage.data();using Layer=void (__attribute__((ms_abi)) *)(void*,void*,uint8_t*);
-  uint8_t*camera=nullptr;uint8_t*hero=nullptr;for(auto p:entities){auto e=(uint8_t*)p;if(*(uint64_t*)(e+0x108)==0x1406a8bf0ull && *(uint32_t*)(e+0x360)==activeFamily){hero=e;r.image.function<Layer>(0x140251400)(ctx.data(),e,w+0x63c0);break;}}
-  for(auto p:entities){auto e=(uint8_t*)p;if(*(uint64_t*)(e+0x108)!=0x1406885b8ull||e[0x358]||*(int64_t*)(e+0x370)!=0)continue;uint8_t layer=0;r.image.function<Layer>(0x140251400)(ctx.data(),e,&layer);if(w[0x63a0]&&layer!=w[0x63c0])continue;
-   camera=e;memcpy(w+0x3d98,e,12);memcpy(w+0x3db0,e+0x18,16);memcpy(w+0x3dc0,e+0x340,12);*(float*)(w+0x3dc0)*=0.017453292519943295f;memcpy(w+0x3dd8,e+0x378,8);auto settings=**(uint8_t***)(w+0xdd8);
-   if(settings[0x3a2]&&hero){
-    float center[3]={},minimum[2]={},maximum[2]={};int roomX=0,roomY=0;
-    // 2654e0 uses the authored per-screen origin (unlike the fog grid helper).
-    using RoomCamera=void (__attribute__((ms_abi)) *)(void*,float,float,void*,void*,void*,int*,int*);
-    r.image.function<RoomCamera>(0x140260630)(w,*(float*)(hero+0xa0),*(float*)(hero+0xa4),center,minimum,maximum,&roomX,&roomY);
-    center[2]=*(float*)(w+0x64c8+w[0x63c0]*12);memcpy(w+0x3d90,center,8);memcpy(w+0x3de0,center,8);memcpy(w+0x3dfc,center,8);memcpy(w+0x3e04,minimum,8);memcpy(w+0x3e0c,maximum,8);w[0x3df8]=1;
-    float pos[]={center[0],center[1]-*(float*)(e+0x364),center[2]+*(float*)(e+0x360)};
-    float target[]={center[0],center[1]-*(float*)(e+0x368),center[2]},up[]={0,0,1};float matrix[16]={},q[4]={};
-    using Look=void (__attribute__((ms_abi)) *)(void*,void*,void*,void*);r.image.function<Look>(0x1400f86b0)(pos,target,up,matrix);using Quat=void (__attribute__((ms_abi)) *)(void*,void*);r.image.function<Quat>(0x1400f4a10)(matrix,q);for(int i=0;i<3;i++)q[i]=-q[i];memcpy(w+0x3d98,pos,12);memcpy(w+0x3db0,q,16);
-   }else{using Camera=void (__attribute__((ms_abi)) *)(void*,void*,void*);r.image.function<Camera>(0x140303dd0)(e,w+0x3d98,w+0x3db0);}
-   fprintf(stderr,"Camera selected uid=%u layer=%u\n",*(uint32_t*)(e+0x100),layer);break;
+ // Teleporter palette (0x140413123). The replay supplies the interpolated
+ // weights so a new worker or a cropped clip starts at the same point.
+ static void updateTeleporterDisplay(uint8_t* e,float enabled,float discovered){
+  auto base=(const float*)(e+0x64),unseen=(const float*)(e+0x34c),seen=(const float*)(e+0x35c);
+  auto tint=(float*)(e+0x1b0);
+  for(int j=0;j<4;j++){
+   const float active=unseen[j]+(seen[j]-unseen[j])*discovered;
+   tint[j]=base[j]+(active-base[j])*enabled;
   }
-  {int total=0,nx=0,ny=0,layers=0;using Counts=void (__attribute__((ms_abi)) *)(void*,void*,int*,int*,int*,int*);r.image.function<Counts>(0x1402601c0)(ctx.data(),w,&total,&nx,&ny,&layers);*(int64_t*)(w+0x7df0)=nx*ny;*(int64_t*)(w+0x7df8)=total;*(int64_t*)(w+0x7e00)=layers;*(int64_t*)(w+0x7e08)=nx;*(int64_t*)(w+0x7e10)=ny;}
-  // 0x14041b850: shaders read the current and previous reveal alpha,
-  // independently of the explored-state byte. Advance once per game time delta.
-  const bool settle=fogClock<0||!getenv("SINKING_MOVIE");
-  float increment=float(std::max(0.,effects.clock-fogClock))*(*(float*)0x14080541c);
-  fogClock=effects.clock;
-  if(hero)for(auto p:entities){
-   auto e=(uint8_t*)p;if(*(uint64_t*)(e+0x108)!=0x14068be10ull)continue;
+  *(float*)(e+0x1cc)=0.001f+0.999f*enabled;
+ }
+ // Fog reveal lives in native arrays. Carry its state across workers; a
+ // cropped clip with no preceding worker reconstructs it from player samples.
+ double fogClock=-1;
+ bool restoredFog=false;
+ using Layer=void (__attribute__((ms_abi)) *)(void*,void*,uint8_t*);
+ void updateFog(OriginalRuntime&r,Bytes&ctx,uint8_t*hero,float dt,bool settle){
+  auto w=storage.data();
+  float increment=dt*(*(float*)0x14080541c);
+  auto count=*(uint64_t*)(w+0x740);auto volumes=*(uint8_t***)(w+0x748);
+  for(uint64_t j=0;j<count;j++){
+   auto e=volumes[j];
    uint8_t layer=0;r.image.function<Layer>(0x140251400)(ctx.data(),e,&layer);if(layer!=w[0x63c0])continue;
    auto states=*(uint8_t**)(e+0x3b8);
    if(e[0x378]){
@@ -136,6 +134,84 @@ struct OriginalWorld {
      alpha[0]=settle?1:std::min(1.f,alpha[0]+increment);if(alpha[0]>=1)states[0]=2;}
    }
   }
+ }
+ template<typename Transfer> void transferFogState(Transfer copy){
+  auto w=storage.data();const auto count=*(uint64_t*)(w+0x740);
+  auto volumes=*(uint8_t***)(w+0x748);
+  auto storedCount=count;
+  copy(&fogClock,sizeof(fogClock));copy(&storedCount,sizeof(storedCount));
+  if(storedCount!=count||!std::isfinite(fogClock))throw std::runtime_error("Invalid fog state");
+  for(uint64_t i=0;i<count;i++){
+   auto e=volumes[i];
+   auto id=*(uint32_t*)(e+0x100);auto n=*(uint64_t*)(e+0x3b0);
+   copy(&id,sizeof(id));copy(&n,sizeof(n));
+   if(id!=*(uint32_t*)(e+0x100)||n!=*(uint64_t*)(e+0x3b0))
+    throw std::runtime_error("Fog topology changed");
+   if(n)copy(*(void**)(e+0x3b8),n);
+   if(e[0x378]&&n)copy(*(void**)(e+0x410),n*0x20);
+   else if(!e[0x378])copy(e+0x430,16);
+  }
+ }
+ void saveFogState(){
+  std::ofstream state("world.fog-state",std::ios::binary|std::ios::trunc);
+  transferFogState([&](void* data,size_t n){state.write((char*)data,n);});
+  state.close();
+  if(!state)throw std::runtime_error("Cannot save fog state");
+ }
+ void restoreFogHistory(OriginalRuntime&r,Bytes&ctx){
+  if(restoredFog)return;
+  restoredFog=true;
+  if(std::ifstream state("world.fog-state",std::ios::binary);state){
+   transferFogState([&](void* data,size_t n){
+    if(!state.read((char*)data,n))throw std::runtime_error("Truncated fog state");
+   });
+   return;
+  }
+  auto w=storage.data();
+  if(!*(uint64_t*)(w+0x740))return;
+  std::ifstream history("world.fog-history",std::ios::binary);
+  if(!history)return;
+  // The original clear helper uses a position probe, not an entity ID.
+  const auto layer=w[0x63c0];
+  alignas(16) uint8_t probe[0x330]={};
+  *(void**)(probe+0xf0)=w;
+  *(uint64_t*)(probe+0x108)=0x1406a8bf0ull;
+  double time;
+  while(history.read((char*)&time,sizeof(time))){
+   if(!history.read((char*)probe,12)||!history.read((char*)probe+0x40,4)||
+      !std::isfinite(time)||time<fogClock)
+    throw std::runtime_error("Invalid fog history");
+   if(std::isfinite(*(float*)probe)){
+    memcpy(probe+0xa0,probe,12);
+    r.image.function<Layer>(0x140251400)(ctx.data(),probe,w+0x63c0);
+    updateFog(r,ctx,probe,float(std::max(0.,time-fogClock)),fogClock<0);
+   }
+   fogClock=time;
+  }
+  w[0x63c0]=layer;
+ }
+ // Resolve the active floor before camera, sky, fog and beam preparation.
+ void selectCamera(OriginalRuntime&r,Bytes&ctx){
+  auto w=storage.data();using Layer=void (__attribute__((ms_abi)) *)(void*,void*,uint8_t*);
+  uint8_t*camera=nullptr;uint8_t*hero=nullptr;for(auto p:entities){auto e=(uint8_t*)p;if(*(uint64_t*)(e+0x108)==0x1406a8bf0ull && *(uint32_t*)(e+0x360)==activeFamily){hero=e;r.image.function<Layer>(0x140251400)(ctx.data(),e,w+0x63c0);break;}}
+  for(auto p:entities){auto e=(uint8_t*)p;if(*(uint64_t*)(e+0x108)!=0x1406885b8ull||e[0x358]||*(int64_t*)(e+0x370)!=0)continue;uint8_t layer=0;r.image.function<Layer>(0x140251400)(ctx.data(),e,&layer);if(w[0x63a0]&&layer!=w[0x63c0])continue;
+   camera=e;memcpy(w+0x3d98,e,12);memcpy(w+0x3db0,e+0x18,16);memcpy(w+0x3dc0,e+0x340,12);*(float*)(w+0x3dc0)*=0.017453292519943295f;memcpy(w+0x3dd8,e+0x378,8);auto settings=**(uint8_t***)(w+0xdd8);
+   if(settings[0x3a2]&&hero){
+    float center[3]={},minimum[2]={},maximum[2]={};int roomX=0,roomY=0;
+    // 2654e0 uses the authored per-screen origin (unlike the fog grid helper).
+    using RoomCamera=void (__attribute__((ms_abi)) *)(void*,float,float,void*,void*,void*,int*,int*);
+    r.image.function<RoomCamera>(0x140260630)(w,*(float*)(hero+0xa0),*(float*)(hero+0xa4),center,minimum,maximum,&roomX,&roomY);
+    center[2]=*(float*)(w+0x64c8+w[0x63c0]*12);memcpy(w+0x3d90,center,8);memcpy(w+0x3de0,center,8);memcpy(w+0x3dfc,center,8);memcpy(w+0x3e04,minimum,8);memcpy(w+0x3e0c,maximum,8);w[0x3df8]=1;
+    float pos[]={center[0],center[1]-*(float*)(e+0x364),center[2]+*(float*)(e+0x360)};
+    float target[]={center[0],center[1]-*(float*)(e+0x368),center[2]},up[]={0,0,1};float matrix[16]={},q[4]={};
+    using Look=void (__attribute__((ms_abi)) *)(void*,void*,void*,void*);r.image.function<Look>(0x1400f86b0)(pos,target,up,matrix);using Quat=void (__attribute__((ms_abi)) *)(void*,void*);r.image.function<Quat>(0x1400f4a10)(matrix,q);for(int i=0;i<3;i++)q[i]=-q[i];memcpy(w+0x3d98,pos,12);memcpy(w+0x3db0,q,16);
+   }else{using Camera=void (__attribute__((ms_abi)) *)(void*,void*,void*);r.image.function<Camera>(0x140303dd0)(e,w+0x3d98,w+0x3db0);}
+   fprintf(stderr,"Camera selected uid=%u layer=%u\n",*(uint32_t*)(e+0x100),layer);break;
+  }
+  {int total=0,nx=0,ny=0,layers=0;using Counts=void (__attribute__((ms_abi)) *)(void*,void*,int*,int*,int*,int*);r.image.function<Counts>(0x1402601c0)(ctx.data(),w,&total,&nx,&ny,&layers);*(int64_t*)(w+0x7df0)=nx*ny;*(int64_t*)(w+0x7df8)=total;*(int64_t*)(w+0x7e00)=layers;*(int64_t*)(w+0x7e08)=nx;*(int64_t*)(w+0x7e10)=ny;}
+  restoreFogHistory(r,ctx);
+  if(hero)updateFog(r,ctx,hero,float(std::max(0.,effects.clock-fogClock)),fogClock<0||!getenv("SINKING_MOVIE"));
+  fogClock=effects.clock;
   if(camera&&(**(uint8_t***)(w+0xdd8))[0x3a2]){using Follow=void (__attribute__((ms_abi)) *)(void*,void*,void*,void*,float,uint8_t);r.image.function<Follow>(0x14043e500)(w,w+0x3d98,w+0x656c,camera,1,0);*(float*)(w+0x3da0)+=*(float*)(w+0x64c8+w[0x63c0]*12);}
   for(auto pair:beams){using Visual=void (__attribute__((ms_abi)) *)(void*,void*,void*);r.image.function<Visual>(0x1403a8150)(pair.first,pair.second,nullptr);}
   auto old=w[0x3ee8];w[0x3ee8]=1;using Exposure=void (__attribute__((ms_abi)) *)(void*,float,uint8_t);r.image.function<Exposure>(0x14042a9e0)(w,0,1);w[0x3ee8]=old;
@@ -198,7 +274,7 @@ struct OriginalWorld {
    *(double*)(storage.data()+0x67e0)=seconds>1000?seconds-1000*(std::ceil(seconds/1000)-1):seconds;
   }
  }
- void update(const char*path){
+ void update(const char*path,OriginalRuntime&r,Bytes&ctx){
   Reader in(path);auto n=in.word();
   const bool patch=n==0x3150574f; // OWP1: row-indexed overrides of the topology seed.
   if(patch){
@@ -224,14 +300,32 @@ struct OriginalWorld {
    else{in.f.read((char*)&row,sizeof row);if(!in.f)throw std::runtime_error("Invalid state snapshot");e=byId.at(row.id);v=row.values;}
    memcpy(e,v,12);memcpy(e+0xc,v+3,12);memcpy(e+0x18,v+6,16);memcpy(e+0x64,v+10,16);memcpy(e+0x74,v+14,16);
    memcpy(e+0xa0,e,12);memcpy(e+0x1d0,e,12);memcpy(e+0x1dc,e+0x18,16);memcpy(e+0x1ec,e+0xc,12);memcpy(e+0x1b0,e+0x64,16);memcpy(e+0x1c0,e+0x74,16);updateSky(e);*(uint64_t*)(e+0x200)=~0ull;
+   // Frozen barriers have their own palette (original visual update at 0x14041707d).
+   if(*(uint64_t*)(e+0x108)==0x140692600ull)memcpy(e+0x1b0,e+0x330,16);
   }
   if(in.f.peek()!=EOF){
    if(in.word()!=0x53544154)throw std::runtime_error("Invalid snapshot render state");
    activeFamily=in.word();auto players=in.word();
-   for(unsigned i=0;i<players;i++){auto id=in.word(),family=in.word();if(!byId.count(id))throw std::runtime_error("Unknown player in render state");*(uint32_t*)(byId.at(id)+0x360)=family;}
+   for(unsigned i=0;i<players;i++){
+    auto id=in.word(),family=in.word();if(!byId.count(id))throw std::runtime_error("Unknown player in render state");
+    auto e=byId.at(id);*(uint32_t*)(e+0x360)=family;
+    if(storage[0x63a0]){
+     // A portal moves the actor across layers without changing snapshot topology.
+     // Move its draw registration too; the camera already follows the new position.
+     uint8_t layer=0;
+     using Layer=void (__attribute__((ms_abi)) *)(void*,void*,uint8_t*);
+     r.image.function<Layer>(0x140251400)(ctx.data(),e,&layer);
+     if(layer!=e[0x190]){
+      using Remove=void (__attribute__((ms_abi)) *)(void*,void*,void*);
+      using Register=void (__attribute__((ms_abi)) *)(void*,void*,void*,uint8_t);
+      r.image.function<Remove>(0x14025f450)(ctx.data(),storage.data(),e);
+      r.image.function<Register>(0x1403ad390)(ctx.data(),storage.data(),e,1);
+     }
+    }
+   }
    if(in.f.peek()!=EOF){
     if(in.word()!=0x4d495252)throw std::runtime_error("Invalid mirror snapshot");
-    auto count=in.word();for(auto ptr:entities){auto e=(uint8_t*)ptr;if(*(uint64_t*)(e+0x108)==0x1406a7878ull){*(void**)(e+0x338)=nullptr;*(void**)(e+0x340)=nullptr;*(float*)(e+0x578)=0;}}mirageBlocks.clear();mirageSegments.clear();miragePointers.clear();
+    auto count=in.word();for(auto ptr:entities){auto e=(uint8_t*)ptr;if(isMirror(e)){*(void**)(e+0x338)=nullptr;*(void**)(e+0x340)=nullptr;*(float*)(e+0x578)=0;}}mirageBlocks.clear();mirageSegments.clear();miragePointers.clear();
     mirageBlocks.reserve(count);mirageSegments.reserve(count);miragePointers.reserve(count);
     for(unsigned j=0;j<count;j++){
      mirageBlocks.emplace_back(24+20*496);auto block=mirageBlocks.back().data();block[0]=1;auto m=block+24;
@@ -241,7 +335,9 @@ struct OriginalWorld {
      *(uint64_t*)(m+0x108)=segments;*(void**)(m+0x110)=sample.data();*(uint64_t*)(m+0x118)=segments;
      *(void**)(m+0xc8)=byId.count(origin)?byId.at(origin):nullptr;
      auto mirror=byId.find(*(uint32_t*)m);
-     if(mirror!=byId.end()){
+     // A mirage can also belong to a Teleporter. Keep its block in
+     // the world list below, but only Mirror owns the visual fields.
+     if(mirror!=byId.end() && isMirror(mirror->second)){
       *(void**)(mirror->second+0x340)=m;*(float*)(mirror->second+0x578)=1;
       using Dimensions=void (__attribute__((ms_abi)) *)(void*,void*,void*);
       ((Dimensions)0x1402fb240ull)(storage.data(),m,m+0xa0);
@@ -337,7 +433,7 @@ struct OriginalWorld {
        break;
       }
       case 0x1406963d8ull:e[0x330]=a;break;
-      case 0x1406a9808ull:e[0x348]=a;*(float*)(e+0x338)=t;break;
+      case 0x1406a9808ull:e[0x348]=a;updateTeleporterDisplay(e,t,broken);break;
       default:throw std::runtime_error("Unexpected mechanism type");
      }
     }
@@ -346,6 +442,30 @@ struct OriginalWorld {
     if(countTransmuted>byId.size())throw std::runtime_error("Invalid transmutation count");
     for(unsigned i=0;i<countTransmuted;i++){auto id=in.word();*(float*)(byId.at(id)+0x284)=readFloat();}
     effects.read(in);
+    if(in.f.peek()!=EOF){
+     if(in.word()!=0x56495331)throw std::runtime_error("Invalid visual snapshot");
+     const auto exits=in.word();
+     if(exits>byId.size())throw std::runtime_error("Invalid visual exit count");
+     for(unsigned i=0;i<exits;i++){
+      auto e=byId.at(in.word());auto progress=std::clamp(readFloat(),0.f,1.f);
+      if(*(uint64_t*)(e+0x108)!=0x1406a80d8ull)throw std::runtime_error("Unexpected monster dissolve entity");
+      // Monster dissolve, 0x140414edc.
+      *(float*)(e+0x1cc)=progress;
+     }
+     const auto pulses=in.word();
+     if(pulses>byId.size())throw std::runtime_error("Invalid activator pulse count");
+     for(unsigned i=0;i<pulses;i++){
+      auto e=byId.at(in.word());const auto age=readFloat();const bool success=in.word()!=0;
+      if(*(uint64_t*)(e+0x108)!=0x1406a1a48ull)throw std::runtime_error("Unexpected activator pulse entity");
+      // Retail Activator effect tint (0x14041caf5), with a separate
+      // frequency and duration when the X action only resets the room.
+      const auto t=age/(success?1.2f:3.f);
+      const auto tau=6.28318530718f;
+      float color[]={2.f,success?2.f:1.3f,success?1.05f:1.01f,
+        std::sin(t*tau*(success?8:4))*std::sin(0.5f*tau*t)*(success?50:4)};
+      memcpy(e+0x1c0,color,sizeof color);
+     }
+    }
    }
    // The original Bard pass in 0x1403765a0 reads this 0x34-byte record array.
    *(uint64_t*)(storage.data()+0x6830)=bardRanges.size();

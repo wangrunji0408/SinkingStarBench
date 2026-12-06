@@ -84,7 +84,7 @@ pub(super) fn render(
     crate::routes::parse(ops.as_bytes())?;
     let tmp = Temp::new()?;
     let d = &tmp.0;
-    let mut c = trace(level, ops, "--movie-image-stream", None)?;
+    let mut c = trace(level, ops, "--movie-image-stream", None, None)?;
     let mut assets = assets::Assets::new(game, d, level)?;
     if level == "overworld" {
         assets.prepare_overworld_scenery()?;
@@ -109,7 +109,7 @@ pub(super) fn render(
             .collect();
         json!({"effectNames":names, "won":false, "ticks":0, "render_ticks":0, "settled":null})
     } else {
-        key_trace(level, ops, "--movie-keys", expected)?
+        key_trace(level, ops, expected, None)?
     };
     lap("key_trace");
     let setup = assets.setup(&initial, &t)?;
@@ -128,10 +128,10 @@ pub(super) fn render(
             break;
         }
         lap("trace_frames");
-        if let Some(r) = scene.update(d, &mut assets, &f)? {
+        if let Some(r) = scene.update(d, &mut assets, &f, true)? {
             resources = Some(r);
         }
-        poses.write(&mut assets, d, &f, &scene.entities)?;
+        poses.write(&mut assets, d, &f, &scene)?;
         lap("scene_updates");
         last_tick = f["tick"].clone();
         samples += 1;

@@ -103,7 +103,16 @@ fn compact_fields(entities: &mut [Value]) -> Map<String, Value> {
     common
 }
 
+#[allow(dead_code)] // The challenge runner selects gameplay fields.
 pub unsafe fn snapshot(level: &str, frames: u32) -> Value {
+    snapshot_with_fields(level, frames, |_| true)
+}
+
+pub unsafe fn snapshot_with_fields(
+    level: &str,
+    frames: u32,
+    keep_field: impl Fn(&str) -> bool,
+) -> Value {
     let schema = init::json("meta/layout");
     let extra: Value = serde_json::from_reader(
         zstd::stream::Decoder::new(
@@ -122,6 +131,7 @@ pub unsafe fn snapshot(level: &str, frames: u32) -> Value {
         .collect();
     let common = schema["Guy"]["fields"].as_object().unwrap();
     let table = get::<usize>(W + 0x378);
+    let mut constructor_fields = HashMap::new();
     let mut entities = (0..get::<usize>(W + 0x370))
         .map(|i| {
             let p = get::<usize>(table + 8 * i);
@@ -131,7 +141,10 @@ pub unsafe fn snapshot(level: &str, frames: u32) -> Value {
                 if schema.get(kind).is_some() {
                     // Serialized descriptors supply typed booleans, signed values
                     // and arrays (including Ocean_Map and Wall_Set).
-                    let typed = decoder.defaults(kind, p);
+                    let typed = constructor_fields
+                        .entry(ty)
+                        .or_insert_with(|| decoder.constructor_fields(kind))
+                        .defaults(p);
                     fields.retain(|key, _| {
                         !key.split_once('.')
                             .is_some_and(|(root, _)| typed.contains_key(root))
@@ -147,6 +160,7 @@ pub unsafe fn snapshot(level: &str, frames: u32) -> Value {
                 let [len, data] = get::<[usize; 2]>(mesh);
                 fields.insert("mesh".into(), string(len, data));
             }
+            fields.retain(|name, _| keep_field(name));
             let flags = get::<u32>(p + 0x28);
             let dead = get::<u16>(p + 0x5c) & 1 != 0;
             let exists = flags & (1 << 25) == 0 || flags & (1 << 26) != 0;

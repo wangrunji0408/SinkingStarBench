@@ -70,8 +70,10 @@ fn rejects_ambiguous_or_wrong_section_without_guessing() {
     for (dest, twice, why) in [(0x3004, true, "ambiguous"), (0x2014, false, "outside")] {
         let (found, errors) = anchors::discover(&fixture(12, dest, twice));
         assert!(!found.contains_key("GAME_DT"));
-        assert!(errors
-            .iter()
-            .any(|e| e.starts_with("GAME_DT:") && e.contains(why)));
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.starts_with("GAME_DT:") && e.contains(why))
+        );
     }
 }
