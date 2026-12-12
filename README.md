@@ -12,13 +12,16 @@ The latest published benchmark run (Gemini 4 Neon, 2026-11-26) used the [2026112
 
 | # | Model | Harness | Thinking | Solved | Frames | Time | Map entries | Cost |
 |:-:|-------|:-------:|:--------:|:------:|-------:|:----:|:-----------:|-----:|
-| 🥇 | **GPT-6.2 Astra** | Codex | High | **93** | 65,617 | 180 min | 98 | $45.85 |
-| 🥈 | **Gemini 4 Neon** | pi | High | **87** | 52,523 | 180 min | 96 | $41.42 |
-| 🥉 | **Claude Fable 5.2** | Claude Code | High | **69** | 36,879 | 180 min | 76 | $109.29 |
-| 4 | **GPT-6.2 Sol** | Codex | High | 61 | 35,241 | 179 min | 87 | $24.04 |
-| 5 | **Claude Opus 5.5** | Claude Code | High | 22 | 11,203 | 193 min | 22 | $51.61 |
-| 6 | **Gemini 4 Carbon** | pi | High | 21 | 10,589 | 180 min | 22 | $52.96 |
-| 7 | **DeepSeek V4.1 Flash** | DSH | High | 18 | 9,705 | 168 min | 17 | $1.75 |
+| 🥇 | **GPT-6.3 Astra** | Codex | High | **94** | 52,230 | 180 min | — | $72.23 |
+| 🥈 | **GPT-6.2 Astra** | Codex | High | **93** | 65,617 | 180 min | 98 | $45.85 |
+| 🥉 | **Gemini 4 Neon** | pi | High | **87** | 52,523 | 180 min | 96 | $41.42 |
+| 4 | **Claude Fable 5.2** | Claude Code | High | **69** | 36,879 | 180 min | 76 | $109.29 |
+| 5 | **GPT-6.2 Sol** | Codex | High | 61 | 35,241 | 179 min | 87 | $24.04 |
+| 6 | **Claude Opus 5.5** | Claude Code | High | 22 | 11,203 | 193 min | 22 | $51.61 |
+| 7 | **Gemini 4 Carbon** | pi | High | 21 | 10,589 | 180 min | 22 | $52.96 |
+| 8 | **DeepSeek V4.1 Flash** | DSH | High | 18 | 9,705 | 168 min | 17 | $1.75 |
+
+> GPT-6.3 Astra is scored at the 180-minute mark (its log shows 97 levels then; the committed solutions validate to 94 — four were overwritten by the run's later frame optimisation). It kept running afterwards and reached 109 levels / 65,707 frames in 4.5 h. Map entries were not recorded in that window.
 
 ![Progress](v2/figures/progress.svg)
 
