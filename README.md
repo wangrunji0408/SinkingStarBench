@@ -25,7 +25,27 @@ The latest published benchmark run (Gemini 4 Neon, 2026-11-26) used the [2026112
 
 ![Progress](v2/figures/progress.svg)
 
-Reference solutions for every level are in [`v2/solutions/std`](v2/solutions/std); what each run actually submitted is kept alongside in `v2/solutions/<run>` (`astra62`, `neon`, `fable52`, `sol62`, `opus55`, `carbon`, `v41f`).
+Reference solutions for every level are in [`v2/solutions/std`](v2/solutions/std); what each run actually submitted is kept alongside in `v2/solutions/<run>` (`astra62`, `astra63`, `astra63-24h`, `neon`, `fable52`, `sol62`, `opus55`, `carbon`, `v41f`).
+
+## 24-hour challenge
+
+From 2026-12-12 22:03 to 12-13 22:03, **GPT-6.3 Astra** (Codex CLI, High) ran the full 24-hour window:
+
+| Model | Harness | Thinking | Solved | Frames | Map entries | Cost |
+|:------|:-------:|:--------:|-------:|-------:|------------:|-----:|
+| **GPT-6.3 Astra (24 h)** | Codex | High | **319** | 78,391 | 382 | $538.87 † |
+
+![24-hour progress](v2/figures/astra63-24h.svg)
+
+- 246 frames per level on average. 77 levels in the first hour, then a near-stall in hours 2–3 (only +9); it recovered afterwards: 141 levels at 6 h, 231 at 12 h, 275 at 18 h, 319 at 24 h (34.7% of the 920 levels).
+- Solutions: [`v2/solutions/astra63-24h`](v2/solutions/astra63-24h); `check solutions` re-verifies 319 levels / 78,391 frames.
+- It never touched the tower-counting branch: 0 of 40 counting levels entered or solved, 0 upper-floor entries, rank 1.
+- † At API list rates ($8 input / $40 output / $0.40 cached read per million tokens); the run actually drew on Codex subscription quota (about 30% of a week).
+
+![Ground map at the end of the 24-hour run](v2/figures/astra63-24h-map.webp)
+
+Ground map at the end of the run: green = solved (318), orange = entered but unsolved (64), grey = not entered (84, z=0 only).
+
 
 ## How it works
 
@@ -38,6 +58,8 @@ The only thing that is new is the interface: an ASCII key string in, and one JSO
 ## How each model approached it
 
 **GPT-6.2 Astra — map first, then bespoke solvers.** It spent the early hours extending the overworld route rather than polishing levels, ending with 98 entries, and wrote a dedicated search model per level family. Most of its breakthroughs came from targeted physics experiments (pushing a rock through a wall with the wand, sinking two mirrors to reach a reflection cell) followed by immediate solves. Its final hour went into frame compression rather than new levels.
+
+**GPT-6.3 Astra — batch solvers, then relentless frame compression.** It cleared `intro` in 3 minutes (2,156 frames) and had 17 map entries lit by minute 4.5. A family of mechanism-specific searchers (multi-hero pushing, thieves pulling, mages swapping at range, gate-crush rules, enemy movement and attacks) then produced solutions in batches, each candidate checked against the official replay, with the entry order planned automatically to avoid re-walking the map. 37 levels at 30 min, 56 at 60, 59 at 90 (that pause went into barding/druid water-crossing rules), 81 at 120, 92 at 150, 97 at 180 — mostly heroes2 (27), mirror (22), heroes1 (20) and heroes3 (17). The second half of the run went into **frame compression**: repeated official checks pushed the score from 102 levels / 58,761 frames to 107 / 65,632, and it kept going to 109 levels at 4.5 h. 897 commands and 56 narration messages, all inside one turn.
 
 **Gemini 4 Neon — fast C++ solvers per family, map and levels in lockstep.** It wrote a small Python toolkit (level inspector, ASCII renderer, an overworld model with BFS pathing) and then compiled one C++ BFS solver per level family — Heroes 1/2/3 and two for Mirrors — feeding each the terrain and entities read from `state`, and checking every candidate with a real replay. It cleared `intro` in 16 minutes and then extended the map and solved new levels alternately rather than in phases: 18 levels by minute 54, 48 by minute 97, 79 by minute 148 (not counting `intro`), with 96 map entries at the end. Per-level quality (604 frames/level) trails the top runs, but it is the cheapest run in the top three per level ($0.48/level). It worked through the whole window in a single uninterrupted pi turn.
 
